@@ -1,0 +1,17 @@
+{
+  "name": "rhythm-circles-game",
+  "version": "1.0.0",
+  "description": "Web-based rhythm game",
+  "main": "src/game.js",
+  "scripts": {
+    "test": "jest"
+  },
+  "devDependencies": {
+    "jest": "^29.0.0",
+    "jest-environment-jsdom": "^29.0.0"
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "setupFiles": ["<rootDir>/test/setup.js"]
+  }
+}
