@@ -86,7 +86,7 @@ For more information, see [CC BY-NC 4.0](https://creativecommons.org/licenses/by
 For full license terms, see [LICENSE.txt](LICENSE.txt).
 
 **Note:**  
-This license applies to your code and assets, except for `assets/music.mp3`, which is subject to Suno.ai’s terms and may only be used for non-commercial, personal, or demonstration purposes.
+This license applies to this code and assets, except for `assets/music.mp3`, which is subject to Suno.ai’s terms and may only be used for non-commercial, personal, or demonstration purposes.
 
 **Enjoy the game!**
 
