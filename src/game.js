@@ -808,8 +808,13 @@ function scheduleCirclesWithMusic() {
   // Spawn continuo: intervalo reducido a la mitad para más frecuencia
   const spawnIntervalMs = Math.max(150, (1000 - (level - 1) * 100) / 2);
   spawnIntervalHandle = setInterval(() => {
-    const c = spawnCircle();
-    circles.push(c);
+    if(circles[maxCircles]){
+            circles[0].pop();
+     }
+      else{
+        const c = spawnCircle();
+        circles.push(c);
+     }  
   }, spawnIntervalMs);
 }
 
