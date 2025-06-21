@@ -836,6 +836,7 @@ function checkLevelUp() {
 
 function showScorePanel(timeMs) {
   closeAllMenus();
+  setTimeout(()=>{
   // --- Lógica de estrellas ---
   const secondsRaw = timeMs / 1000;
   const seconds = parseFloat(secondsRaw.toFixed(2));
@@ -886,6 +887,7 @@ function showScorePanel(timeMs) {
   };
   document.getElementById('restart-btn').onclick = () => { closeAllMenus(); panel.remove(); score = 0; playing = true; startLevel(); gameLoop(); };
   document.getElementById('menu-btn').onclick = () => { closeAllMenus(); panel.remove(); showStartMenu(true); };
+},500)
 }
 
 // Función para cerrar todos los menús activos
