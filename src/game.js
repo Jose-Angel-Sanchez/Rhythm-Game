@@ -775,6 +775,7 @@ let lastCircleTime = 0;
 let bpm = 120; // Valor por defecto, puedes ajustar o detectar automáticamente
 let spawnIntervalHandle = null;  // handle for continuous spawn
 let hasScheduled = false;        // flag to avoid re-scheduling on resume
+let maxCircles = 15;
 
 function estimateBPM() {
   // Si quieres detección automática, puedes usar una librería externa o un valor fijo por canción
