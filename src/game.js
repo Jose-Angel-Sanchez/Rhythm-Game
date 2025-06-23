@@ -1,3 +1,5 @@
+import localRecords from './localRecords.js';
+
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 let width = window.innerWidth;
@@ -489,6 +491,8 @@ function showStartMenu(force = false) {
       <button id='start-btn'>Jugar</button>
       <button id='howto-btn'>¿Cómo jugar?</button>
       <div id='howto-panel' class='howto-panel' style='display:none;'></div>
+      <button id='records-btn'>Mejores Tiempos</button>
+      <div id='records-table-panel' style='display:none;margin-top:18px;'></div>
       <button id='exit-btn'>Salir</button>
     </div>
   `;
@@ -521,6 +525,38 @@ function showStartMenu(force = false) {
     }
   };
   menu.querySelector('div').appendChild(themeToggleBtn);
+
+  // --- Mejores Tiempos (Leaderboard) ---
+  const recordsBtn = document.getElementById('records-btn');
+  const recordsPanel = document.getElementById('records-table-panel');
+  let recordsVisible = false;
+
+  function renderRecordsTable() {
+    const allRecords = localRecords.getAllRecords();
+    let html = `<table style="width:100%;border-collapse:collapse;background:var(--container-bg);color:var(--text-color);font-size:1em;box-shadow:0 2px 8px #0002;border-radius:10px;overflow:hidden;">
+      <thead><tr style='background:var(--highlight);color:var(--bg);'><th style='padding:6px 12px;'>Nivel</th><th style='padding:6px 12px;'>Mejor Tiempo</th></tr></thead><tbody>`;
+    for (let i = 1; i <= levelSongs.length; i++) {
+      const rec = allRecords[i];
+      html += `<tr><td style='padding:6px 12px;text-align:center;'>${i}</td><td style='padding:6px 12px;text-align:center;'>${rec ? (rec/1000).toFixed(2) + 's' : '-'}</td></tr>`;
+    }
+    html += '</tbody></table>';
+    recordsPanel.innerHTML = html;
+  }
+
+  recordsBtn.onclick = () => {
+    recordsVisible = !recordsVisible;
+    if (recordsVisible) {
+      renderRecordsTable();
+      recordsPanel.style.display = 'block';
+      recordsBtn.textContent = 'Ocultar Mejores Tiempos';
+    } else {
+      recordsPanel.style.display = 'none';
+      recordsBtn.textContent = 'Mejores Tiempos';
+    }
+  };
+
+  // Permite que la tabla se actualice si se vuelve al menú tras un nuevo récord
+  recordsPanel.style.display = 'none';
 
   document.getElementById('start-btn').onclick = () => {
     menu.remove();
@@ -573,176 +609,6 @@ document.body.appendChild(fullscreenBtn);
 mobilePauseBtn.style.display = 'none';
 fullscreenBtn.style.display = 'none';
 
-// ————— Menú de Inicio —————
-function showStartMenu(force = false) {
-  if (!force && (playing || isPaused)) return;
-
-  closeAllMenus();
-
-  menu = document.createElement('div');
-  menu.id = 'start-menu';
-  menu.classList.add('menu-container');
-  menu.innerHTML = `
-    <div>
-      <h1>¡Bienvenido a Rhythm Circles!</h1>
-      <p>Haz clic en las esferas al ritmo de la música.<br>¡Completa todos los niveles y supera tu récord!</p>
-      <button id='start-btn'>Jugar</button>
-      <button id='howto-btn'>¿Cómo jugar?</button>
-      <div id='howto-panel' class='howto-panel' style='display:none;'></div>
-      <button id='exit-btn'>Salir</button>
-    </div>
-  `;
-  document.body.appendChild(menu);
-  // Menu mode: hide pause, show fullscreen
-  mobilePauseBtn.style.display = 'none';
-  fullscreenBtn.style.display = 'block';
-
-  // Replace theme selector dropdown with a toggle button
-  const themeToggleBtn = document.createElement('button');
-  themeToggleBtn.id = 'theme-toggle-btn';
-  themeToggleBtn.textContent = document.body.classList.contains('theme-dark') ? 'Modo Claro' : 'Modo Oscuro';
-  Object.assign(themeToggleBtn.style, {
-    margin: '10px 0',
-    padding: '12px 30px',
-    fontSize: '1.1em',
-    borderRadius: '10px',
-    border: 'none',
-    background: 'var(--highlight)',
-    color: 'var(--text-color)',
-    cursor: 'pointer'
-  });
-  themeToggleBtn.onclick = () => {
-    if (document.body.classList.contains('theme-dark')) {
-      document.body.classList.replace('theme-dark', 'theme-light');
-      themeToggleBtn.textContent = 'Modo Oscuro';
-    } else {
-      document.body.classList.replace('theme-light', 'theme-dark');
-      themeToggleBtn.textContent = 'Modo Claro';
-    }
-  };
-  menu.querySelector('div').appendChild(themeToggleBtn);
-
-  document.getElementById('start-btn').onclick = () => {
-    menu.remove();
-    menu = null;
-    startGame();
-  };
-  document.getElementById('howto-btn').onclick = () => {
-    const panel = document.getElementById('howto-panel');
-    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-    panel.innerHTML = `
-      <b>Instrucciones:</b><br>
-      - Haz clic en las esferas para sumar puntos.<br>
-      - Las esferas parpadean al ritmo de la música.<br>
-      - Debes alcanzar la meta de puntos antes de que termine la canción.<br>
-      - Al completar un nivel, verás tu tiempo y podrás avanzar.<br>
-      - ¡Intenta superar tu récord en cada nivel!<br><br>
-      <b>Controles:</b><br>
-      - Mouse/touch: Haz clic o toca las esferas.<br>
-      - ESC: Pausa/reanuda el juego.<br>
-    `;
-  };
-  document.getElementById('exit-btn').onclick = () => window.close();
-
-  // Ensure instructions panel scrolls and is placed correctly
-  const howtoPanel = document.getElementById('howto-panel');
-  howtoPanel.addEventListener('scroll', e => e.stopPropagation());
-}
-
-// Add mobile pause button
-mobilePauseBtn.onclick = () => showPauseMenu();
-document.body.appendChild(mobilePauseBtn);
-
-// Add fullscreen button for mobile
-fullscreenBtn.onclick = () => {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch(console.error);
-    fullscreenBtn.innerHTML = '<i class="fas fa-compress"></i>';
-  } else {
-    document.exitFullscreen().catch(console.error);
-    fullscreenBtn.innerHTML = '<i class="fas fa-expand"></i>';
-  }
-};
-document.body.appendChild(fullscreenBtn);
-// Initial visibility: pause hidden, fullscreen hidden
-mobilePauseBtn.style.display = 'none';
-fullscreenBtn.style.display = 'none';
-
-// ————— Menú de Inicio —————
-function showStartMenu(force = false) {
-  if (!force && (playing || isPaused)) return;
-
-  closeAllMenus();
-
-  menu = document.createElement('div');
-  menu.id = 'start-menu';
-  menu.classList.add('menu-container');
-  menu.innerHTML = `
-    <div>
-      <h1>¡Bienvenido a Rhythm Circles!</h1>
-      <p>Haz clic en las esferas al ritmo de la música.<br>¡Completa todos los niveles y supera tu récord!</p>
-      <button id='start-btn'>Jugar</button>
-      <button id='howto-btn'>¿Cómo jugar?</button>
-      <div id='howto-panel' class='howto-panel' style='display:none;'></div>
-      <button id='exit-btn'>Salir</button>
-    </div>
-  `;
-  document.body.appendChild(menu);
-  // Menu mode: hide pause, show fullscreen
-  mobilePauseBtn.style.display = 'none';
-  fullscreenBtn.style.display = 'block';
-
-  // Replace theme selector dropdown with a toggle button
-  const themeToggleBtn = document.createElement('button');
-  themeToggleBtn.id = 'theme-toggle-btn';
-  themeToggleBtn.textContent = document.body.classList.contains('theme-dark') ? 'Modo Claro' : 'Modo Oscuro';
-  Object.assign(themeToggleBtn.style, {
-    margin: '10px 0',
-    padding: '12px 30px',
-    fontSize: '1.1em',
-    borderRadius: '10px',
-    border: 'none',
-    background: 'var(--highlight)',
-    color: 'var(--text-color)',
-    cursor: 'pointer'
-  });
-  themeToggleBtn.onclick = () => {
-    if (document.body.classList.contains('theme-dark')) {
-      document.body.classList.replace('theme-dark', 'theme-light');
-      themeToggleBtn.textContent = 'Modo Oscuro';
-    } else {
-      document.body.classList.replace('theme-light', 'theme-dark');
-      themeToggleBtn.textContent = 'Modo Claro';
-    }
-  };
-  menu.querySelector('div').appendChild(themeToggleBtn);
-
-  document.getElementById('start-btn').onclick = () => {
-    menu.remove();
-    menu = null;
-    startGame();
-  };
-  document.getElementById('howto-btn').onclick = () => {
-    const panel = document.getElementById('howto-panel');
-    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-    panel.innerHTML = `
-      <b>Instrucciones:</b><br>
-      - Haz clic en las esferas para sumar puntos.<br>
-      - Las esferas parpadean al ritmo de la música.<br>
-      - Debes alcanzar la meta de puntos antes de que termine la canción.<br>
-      - Al completar un nivel, verás tu tiempo y podrás avanzar.<br>
-      - ¡Intenta superar tu récord en cada nivel!<br><br>
-      <b>Controles:</b><br>
-      - Mouse/touch: Haz clic o toca las esferas.<br>
-      - ESC: Pausa/reanuda el juego.<br>
-    `;
-  };
-  document.getElementById('exit-btn').onclick = () => window.close();
-
-  // Ensure instructions panel scrolls and is placed correctly
-  const howtoPanel = document.getElementById('howto-panel');
-  howtoPanel.addEventListener('scroll', e => e.stopPropagation());
-}
 
 // Pause on device orientation change to prevent distortion
 window.addEventListener('orientationchange', () => {
@@ -922,59 +788,61 @@ function checkLevelUp() {
 }
 
 function showScorePanel(timeMs) {
+  // Guardar récord si es el mejor tiempo
+  localRecords.saveRecord(level, timeMs);
   closeAllMenus();
   setTimeout(()=>{
-  // --- Lógica de estrellas ---
-  const secondsRaw = timeMs / 1000;
-  const seconds = parseFloat(secondsRaw.toFixed(2));
-  const thresholdThree = 15 + (level - 1) * 5;
-  const thresholdTwo = 30 + (level - 1) * 5;
-  const stars = seconds <= thresholdThree ? 3 : seconds <= thresholdTwo ? 2 : 1;
+    // --- Lógica de estrellas ---
+    const secondsRaw = timeMs / 1000;
+    const seconds = parseFloat(secondsRaw.toFixed(2));
+    const thresholdThree = 15 + (level - 1) * 5;
+    const thresholdTwo = 30 + (level - 1) * 5;
+    const stars = seconds <= thresholdThree ? 3 : seconds <= thresholdTwo ? 2 : 1;
 
-  // --- Panel visual ---
-  const panel = document.createElement('div');
-  panel.id = 'score-panel';
-  panel.classList.add('menu-container');
-  panel.innerHTML = `
-    <div>
-      <h2>¡Nivel completado!</h2>
-      <div style='font-size:2.2em;margin-bottom:0.5em;'><span style="color:var(--highlight);">${'★'.repeat(stars)}</span><span style="color:var(--text-color);">${'☆'.repeat(3-stars)}</span></div>
-      <div style='font-size:1.2em;margin-bottom:0.5em;'>Tu tiempo: <b>${seconds}s</b></div>
-      <button id='next-level-btn'>Siguiente nivel</button>
-      <button id='restart-btn'>Reiniciar nivel</button>
-      <button id='menu-btn'>Menú de inicio</button>
-    </div>
-  `;
-  document.body.appendChild(panel);
-  // Menu mode: hide pause, show fullscreen
-  mobilePauseBtn.style.display = 'none';
-  fullscreenBtn.style.display = 'block';
+    // --- Panel visual ---
+    const panel = document.createElement('div');
+    panel.id = 'score-panel';
+    panel.classList.add('menu-container');
+    panel.innerHTML = `
+      <div>
+        <h2>¡Nivel completado!</h2>
+        <div style='font-size:2.2em;margin-bottom:0.5em;'><span style="color:var(--highlight);">${'★'.repeat(stars)}</span><span style="color:var(--text-color);">${'☆'.repeat(3-stars)}</span></div>
+        <div style='font-size:1.2em;margin-bottom:0.5em;'>Tu tiempo: <b>${seconds}s</b></div>
+        <button id='next-level-btn'>Siguiente nivel</button>
+        <button id='restart-btn'>Reiniciar nivel</button>
+        <button id='menu-btn'>Menú de inicio</button>
+      </div>
+    `;
+    document.body.appendChild(panel);
+    // Menu mode: hide pause, show fullscreen
+    mobilePauseBtn.style.display = 'none';
+    fullscreenBtn.style.display = 'block';
 
-  // Theme toggle in score panel
-  const scoreContainer = panel.querySelector('div');
-  const themeToggleScore = document.createElement('button');
-  themeToggleScore.textContent = document.body.classList.contains('theme-dark') ? 'Modo Claro' : 'Modo Oscuro';
-  themeToggleScore.classList.add('theme-toggle-btn');
-  themeToggleScore.onclick = () => {
-    if (document.body.classList.contains('theme-dark')) {
-      document.body.classList.replace('theme-dark', 'theme-light');
-      themeToggleScore.textContent = 'Modo Oscuro';
-    } else {
-      document.body.classList.replace('theme-light', 'theme-dark');
-      themeToggleScore.textContent = 'Modo Claro';
-    }
-  };
-  scoreContainer.appendChild(themeToggleScore);
+    // Theme toggle in score panel
+    const scoreContainer = panel.querySelector('div');
+    const themeToggleScore = document.createElement('button');
+    themeToggleScore.textContent = document.body.classList.contains('theme-dark') ? 'Modo Claro' : 'Modo Oscuro';
+    themeToggleScore.classList.add('theme-toggle-btn');
+    themeToggleScore.onclick = () => {
+      if (document.body.classList.contains('theme-dark')) {
+        document.body.classList.replace('theme-dark', 'theme-light');
+        themeToggleScore.textContent = 'Modo Oscuro';
+      } else {
+        document.body.classList.replace('theme-light', 'theme-dark');
+        themeToggleScore.textContent = 'Modo Claro';
+      }
+    };
+    scoreContainer.appendChild(themeToggleScore);
 
-  // Botones de navegación
-  document.getElementById('next-level-btn').onclick = () => {
-    closeAllMenus(); panel.remove();
-    if (level < levelSongs.length) { level++; score = 0; playing = true; startLevel(); gameLoop(); }
-    else { alert('¡Felicidades! Completaste todos los niveles.'); showStartMenu(true); }
-  };
-  document.getElementById('restart-btn').onclick = () => { closeAllMenus(); panel.remove(); score = 0; playing = true; startLevel(); gameLoop(); };
-  document.getElementById('menu-btn').onclick = () => { closeAllMenus(); panel.remove(); showStartMenu(true); };
-},500)
+    // Botones de navegación
+    document.getElementById('next-level-btn').onclick = () => {
+      closeAllMenus(); panel.remove();
+      if (level < levelSongs.length) { level++; score = 0; playing = true; startLevel(); gameLoop(); }
+      else { alert('¡Felicidades! Completaste todos los niveles.'); showStartMenu(true); }
+    };
+    document.getElementById('restart-btn').onclick = () => { closeAllMenus(); panel.remove(); score = 0; playing = true; startLevel(); gameLoop(); };
+    document.getElementById('menu-btn').onclick = () => { closeAllMenus(); panel.remove(); showStartMenu(true); };
+  },500)
 }
 
 // Función para cerrar todos los menús activos
@@ -983,17 +851,4 @@ function closeAllMenus() {
   if (pauseMenu) { pauseMenu.remove(); pauseMenu = null; }
   const scorePanel = document.getElementById('score-panel');
   if (scorePanel) { scorePanel.remove(); }
-  // Gameplay mode: show pause, hide fullscreen
-  mobilePauseBtn.style.display = 'block';
-  fullscreenBtn.style.display = 'none';
-}
-
-// Export functions for testing if module.exports is available
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    closeAllMenus,
-    showStartMenu,
-    showPauseMenu,
-    showScorePanel
-  };
 }
