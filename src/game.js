@@ -14,12 +14,16 @@ function resizeCanvas() {
 let score = 0;
 let level = 1;
 let circles = [];
+let enemies = [];
 let playing = false;
 let isPaused = false;
 let menu = null;
 let pauseMenu = null;
 let brightness = 1; 
 let circleAnimPhase = 0;
+let shakeTime = 0;
+let flashTime = 0;
+
 
 
 // --- Sincronización de parpadeo con agudos de la música ---
@@ -27,7 +31,7 @@ let audioContext = null;
 let analyser = null;
 let sourceNode = null;
 let freqData = null;
-let highFreqLevel = 0;  
+
 let audioElement = null;
 
 //Musica
@@ -41,7 +45,7 @@ const levelSongs = [
   'assets/music/music7.mp3',
   'assets/music/music8.mp3'
 ];
-let currentSongIndex = 0;
+
 
 // Configuración de puntos por nivel
 const levelConfig = [
@@ -65,7 +69,7 @@ function spawnCircle() {
   const angle = Math.random() * 2 * Math.PI;
   // Velocidad base incrementada por nivel
   const baseSpeed = 0.7 + Math.random() * 0.4;
-  const speed = baseSpeed * (1 + (level - 1) * 0.1);
+  const speed = baseSpeed * (1 + (level - 1) * 0.3);
   return {
     x: Math.random() * (canvas.width - 2 * r) + r,
     y: Math.random() * (canvas.height - 2 * r) + r,
@@ -74,10 +78,19 @@ function spawnCircle() {
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     _floatX: 0,
-    _floatY: 0
+    _floatY: 0,
+    redUntil: 0 // timestamp en ms hasta cuando está roja
   };
 }
 
+function makeCircleRed(circle) {
+  circle.redUntil = Date.now() + 1000; // 1 segundo
+}
+
+function triggerScreenShake() {
+  shakeTime = 20; // frames
+  flashTime = 30; // frames (~0.5s at 60fps)
+}
 
 function updateCirclesPhysics() {
   circleAnimPhase += 0.03;
@@ -109,9 +122,35 @@ function updateCirclesPhysics() {
       }
     }
   }
+  // Move enemies
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    e.x += e.vx;
+    e.y += e.vy;
+    // Bounce on edges
+    if (e.x + e.size/2 > canvas.width) { e.x = canvas.width - e.size/2; e.vx *= -1; }
+    if (e.x - e.size/2 < 0) { e.x = e.size/2; e.vx *= -1; }
+    if (e.y + e.size/2 > canvas.height) { e.y = canvas.height - e.size/2; e.vy *= -1; }
+    if (e.y - e.size/2 < 0) { e.y = e.size/2; e.vy *= -1; }
+  }
 }
 
 function draw() {
+  // Screen shake
+  if (shakeTime > 0) {
+    ctx.save();
+    ctx.translate((Math.random()-0.5)*16, (Math.random()-0.5)*16);
+    shakeTime--;
+  }
+  // Red flash
+  if (flashTime > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#ff0000';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+    flashTime--;
+  }
   // Adapt canvas colors to current theme
   const style = getComputedStyle(document.body);
   const bgColor = style.getPropertyValue('--bg').trim() || '#232136';
@@ -187,25 +226,43 @@ function draw() {
     const c = circles[i];
     const x = c.x + c._floatX;
     const y = c.y + c._floatY;
-
-    const hue = 220 + 60 * Math.sin(circleAnimPhase + i * 0.7) + pulseColorMod;
+    // Determina si está roja
+    let isRed = c.redUntil && Date.now() < c.redUntil;
+    let hue, sat, lum, alpha;
+    if (isRed) {
+      hue = 0;
+      sat = 90;
+      lum = 55;
+      alpha = 0.7;
+    } else {
+      const pulseColorMod = 0; // puedes dejarlo si quieres efecto musical
+      const pulseSat = 80;
+      const pulseLum = 60;
+      hue = 220 + 60 * Math.sin(circleAnimPhase + i * 0.7) + pulseColorMod;
+      sat = pulseSat;
+      lum = pulseLum;
+      alpha = 0.38;
+    }
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, c.r, 0, Math.PI * 2);
-    ctx.shadowColor = `hsla(${hue}, 100%, ${isLight ? 40 : 70}%, ${0.55 + 0.45 * glow})`;
-    ctx.shadowBlur = 32 + 64 * glow;
-    ctx.fillStyle = `hsla(${hue}, ${pulseSat}%, ${pulseLum}%, 0.38)`;
+    ctx.shadowColor = isRed ? `rgba(255,0,0,0.7)` : `hsla(${hue}, 100%, 70%, 0.55)`;
+    ctx.shadowBlur = isRed ? 48 : 32;
+    ctx.fillStyle = `hsla(${hue}, ${sat}%, ${lum}%, ${alpha})`;
     ctx.fill();
     ctx.lineWidth = 4.5;
-    ctx.strokeStyle = `hsla(${hue}, 100%, ${isLight ? 30 : 70 + 20 * glow}%, 0.95)`;
+    ctx.strokeStyle = isRed ? 'rgba(255,0,0,0.95)' : `hsla(${hue}, 100%, 70%, 0.95)`;
     ctx.stroke();
     ctx.restore();
   }
+
+  if (shakeTime > 0) ctx.restore();
 }
 
 // Bucle de juego
 function gameLoop() {
   if (!playing) return;
+  ctx.restore();
   draw();
   requestAnimationFrame(gameLoop);
 }
@@ -308,10 +365,10 @@ function showPauseMenu() {
     // Reanudar spawn de esferas sin limpiar las existentes
     const spawnIntervalMs = Math.max(150, (1000 - (level - 1) * 100) / 2);
     spawnIntervalHandle = setInterval(() => {
-      if(circles[maxCircles]){
-        circles[0].pop();
-      }
-      else{
+      if (circles.length >= maxCircles) {
+        // Si ya hay demasiadas esferas, elimina la más antigua
+        circles.shift();
+      } else {
         const c = spawnCircle();
         circles.push(c);
       }  
@@ -377,18 +434,23 @@ function nextLevel() {
   if (level === 1) {
     level = 2;
     circles = Array.from({length: 15}, spawnCircle);
+    maxCircles = 20;
   } else if (level === 2) {
     level = 3;
     circles = Array.from({length: 20}, spawnCircle);
+    maxCircles = 25;
   } else if (level === 3) {
     level = 4;
     circles = Array.from({length: 25}, spawnCircle);
+    maxCircles = 30;
   } else if (level === 4) {
     level = 5;
     circles = Array.from({length: 30}, spawnCircle);
+    maxCircles = 35;
   } else if (level === 5) {
     level = 6;
     circles = Array.from({length: 35}, spawnCircle);
+    maxCircles = 40;
   }
   playSongForLevel(level);
 }
@@ -757,7 +819,7 @@ canvas.addEventListener('click', (e) => {
   const rect = canvas.getBoundingClientRect();
   const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
   const my = (e.clientY - rect.top) * (canvas.height / rect.height);
-  // Buscar la esfera más cercana primero (para evitar bugs de rebote al eliminar)
+  // Buscar la esfera más cercana primero
   let clickedIndex = -1;
   let minDist = Infinity;
   for (let i = 0; i < circles.length; i++) {
@@ -771,9 +833,16 @@ canvas.addEventListener('click', (e) => {
     }
   }
   if (clickedIndex !== -1) {
+    const c = circles[clickedIndex];
+    const isRed = c.redUntil && Date.now() < c.redUntil;
     circles.splice(clickedIndex, 1);
-    score++;
-    checkLevelUp();
+    if (isRed) {
+      score = Math.max(0, score - 1);
+      triggerScreenShake();
+    } else {
+      score++;
+      checkLevelUp();
+    }
   }
 });
 
@@ -814,17 +883,20 @@ function scheduleCirclesWithMusic() {
   // Limpia esferas y intervalos previos
   circles = [];
   if (spawnIntervalHandle) clearInterval(spawnIntervalHandle);
-
-  // Spawn continuo: intervalo reducido a la mitad para más frecuencia
   const spawnIntervalMs = Math.max(150, (1000 - (level - 1) * 100) / 2);
   spawnIntervalHandle = setInterval(() => {
-    if(circles[maxCircles]){
-            circles[0].pop();
-     }
-      else{
-        const c = spawnCircle();
-        circles.push(c);
-     }  
+    if (circles.length >= maxCircles) {
+      // Si ya hay demasiadas esferas, elimina la más antigua
+      circles.shift();
+    } else {
+      const c = spawnCircle();
+      circles.push(c);
+    }
+    // Aleatoriamente vuelve roja una esfera existente
+    if (circles.length > 0 && Math.random() < 0.22) {
+      const idx = Math.floor(Math.random() * circles.length);
+      makeCircleRed(circles[idx]);
+    }
   }, spawnIntervalMs);
 }
 
