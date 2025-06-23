@@ -92,6 +92,7 @@ function makeCircleRed(circle) {
 function triggerScreenShake() {
   shakeTime = 20; // frames
   flashTime = 30; // frames (~0.5s at 60fps)
+  showRedFlashOverlay();
 }
 
 function updateCirclesPhysics() {
@@ -143,15 +144,6 @@ function draw() {
     ctx.save();
     ctx.translate((Math.random()-0.5)*16, (Math.random()-0.5)*16);
     shakeTime--;
-  }
-  // Red flash
-  if (flashTime > 0) {
-    ctx.save();
-    ctx.globalAlpha = 0.18;
-    ctx.fillStyle = '#ff0000';
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-    flashTime--;
   }
   // Adapt canvas colors to current theme
   const style = getComputedStyle(document.body);
@@ -297,7 +289,7 @@ function showPauseMenu() {
   isPaused = true;
   playing = false;
   if (audioElement) audioElement.pause();
-  // Menu mode: hide pause button, show fullscreen button
+  // Menu mode: mostrar fullscreen, ocultar pausa (corregido)
   mobilePauseBtn.style.display = 'none';
   fullscreenBtn.style.display = 'block';
 
@@ -357,6 +349,9 @@ function showPauseMenu() {
 
   // Reanudar
   document.getElementById('pause-resume').onclick = () => {
+    //MOstramos el botón de pausa y ocultamos el de fullscreen
+    mobilePauseBtn.style.display = 'block';
+    fullscreenBtn.style.display = 'none';
     pauseGame();
     closeAllMenus();
     document.body.style.filter = `brightness(${brightness})`;
@@ -473,6 +468,9 @@ function startGame(fromPause = false) {
   // Begin spawning circles synced with music
   scheduleCirclesWithMusic();
   requestAnimationFrame(gameLoop);
+  // Mostrar botón de pausa, ocultar fullscreen (corregido)
+  mobilePauseBtn.style.display = 'block';
+  fullscreenBtn.style.display = 'none';
 }
 
 // ————— Menú de Inicio —————
@@ -497,7 +495,7 @@ function showStartMenu(force = false) {
     </div>
   `;
   document.body.appendChild(menu);
-  // Menu mode: hide pause, show fullscreen
+  // Menu mode: mostrar fullscreen, ocultar pausa (corregido)
   mobilePauseBtn.style.display = 'none';
   fullscreenBtn.style.display = 'block';
 
@@ -619,7 +617,7 @@ window.addEventListener('orientationchange', () => {
 
 showStartMenu(true);
 
-// ————— Sincronización de audio y esferas —————
+// --- Sincronización de audio y esferas —————
 
 function setupAudioSync(mp3Path) {
   if (audioContext) {
@@ -774,6 +772,9 @@ function startLevel() {
   levelStartTime = Date.now();
   hasScheduled = false;  // reset scheduling for new level
   playSongForLevel(level);
+  // Mostrar botón de pausa, ocultar fullscreen (corregido)
+  mobilePauseBtn.style.display = 'block';
+  fullscreenBtn.style.display = 'none';
 }
 
 function checkLevelUp() {
@@ -814,7 +815,7 @@ function showScorePanel(timeMs) {
       </div>
     `;
     document.body.appendChild(panel);
-    // Menu mode: hide pause, show fullscreen
+    // Menu mode: mostrar fullscreen, ocultar pausa (corregido)
     mobilePauseBtn.style.display = 'none';
     fullscreenBtn.style.display = 'block';
 
@@ -851,4 +852,31 @@ function closeAllMenus() {
   if (pauseMenu) { pauseMenu.remove(); pauseMenu = null; }
   const scorePanel = document.getElementById('score-panel');
   if (scorePanel) { scorePanel.remove(); }
+}
+
+// --- Overlay rojo para flash global ---
+let redFlashOverlay = document.getElementById('red-flash-overlay');
+if (!redFlashOverlay) {
+  redFlashOverlay = document.createElement('div');
+  redFlashOverlay.id = 'red-flash-overlay';
+  Object.assign(redFlashOverlay.style, {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    width: '100vw',
+    height: '100vh',
+    background: 'rgba(255,0,0,0.38)',
+    zIndex: 99999,
+    pointerEvents: 'none',
+    opacity: 0,
+    transition: 'opacity 0.12s',
+  });
+  document.body.appendChild(redFlashOverlay);
+}
+
+function showRedFlashOverlay() {
+  redFlashOverlay.style.opacity = 1;
+  setTimeout(() => {
+    redFlashOverlay.style.opacity = 0;
+  }, 220); // Duración similar al flash original
 }
