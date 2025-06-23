@@ -18,7 +18,42 @@ let playing = false;
 let isPaused = false;
 let menu = null;
 let pauseMenu = null;
-let brightness = 1;
+let brightness = 1; 
+let circleAnimPhase = 0;
+
+
+// --- Sincronización de parpadeo con agudos de la música ---
+let audioContext = null;
+let analyser = null;
+let sourceNode = null;
+let freqData = null;
+let highFreqLevel = 0;  
+let audioElement = null;
+
+//Musica
+const levelSongs = [
+  'assets/music/music1.mp3',
+  'assets/music/music2.mp3',
+  'assets/music/music3.mp3',
+  'assets/music/music4.mp3',
+  'assets/music/music5.mp3',
+  'assets/music/music6.mp3',
+  'assets/music/music7.mp3',
+  'assets/music/music8.mp3'
+];
+let currentSongIndex = 0;
+
+// Configuración de puntos por nivel
+const levelConfig = [
+  { points: 10 },
+  { points: 23 },
+  { points: 45 }, 
+  { points: 70 }, 
+  { points: 100 }, 
+  { points: 130 }, 
+  { points: 160 }, 
+  { points: 190 } 
+];
 
 
 function spawnCircle() {
@@ -43,7 +78,6 @@ function spawnCircle() {
   };
 }
 
-let circleAnimPhase = 0;
 
 function updateCirclesPhysics() {
   circleAnimPhase += 0.03;
@@ -176,30 +210,6 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
-//Musica
-const levelSongs = [
-  'assets/music/music1.mp3',
-  'assets/music/music2.mp3',
-  'assets/music/music3.mp3',
-  'assets/music/music4.mp3',
-  'assets/music/music5.mp3',
-  'assets/music/music6.mp3',
-  'assets/music/music7.mp3',
-  'assets/music/music8.mp3'
-];
-let currentSongIndex = 0;
-
-// Configuración de puntos por nivel
-const levelConfig = [
-  { points: 10 },
-  { points: 23 },
-  { points: 45 }, 
-  { points: 70 }, 
-  { points: 100 }, 
-  { points: 130 }, 
-  { points: 160 }, 
-  { points: 190 } 
-];
 for (let i = levelConfig.length; i < levelSongs.length; i++) {
   levelConfig.push({ points: Math.round((45 + (i-1)*25) / 2) });
 }
@@ -298,8 +308,13 @@ function showPauseMenu() {
     // Reanudar spawn de esferas sin limpiar las existentes
     const spawnIntervalMs = Math.max(150, (1000 - (level - 1) * 100) / 2);
     spawnIntervalHandle = setInterval(() => {
-      const c = spawnCircle();
-      circles.push(c);
+      if(circles[maxCircles]){
+        circles[0].pop();
+      }
+      else{
+        const c = spawnCircle();
+        circles.push(c);
+      }  
     }, spawnIntervalMs);
     requestAnimationFrame(gameLoop);
   };
@@ -676,13 +691,7 @@ window.addEventListener('orientationchange', () => {
 
 showStartMenu(true);
 
-// --- Sincronización de parpadeo con agudos de la música ---
-let audioContext = null;
-let analyser = null;
-let sourceNode = null;
-let freqData = null;
-let highFreqLevel = 0;  
-let audioElement = null;
+// ————— Sincronización de audio y esferas —————
 
 function setupAudioSync(mp3Path) {
   if (audioContext) {
