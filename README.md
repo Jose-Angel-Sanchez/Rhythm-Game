@@ -1,11 +1,11 @@
-# 🎵 Rhythm Circles Documentation
+# 🎵 Rhythm Game Documentation
 
 ---
 
-![Rhythm Circles Banner](assets/banner.png)
+![Rhythm Game Banner](assets/banner.png)
 
 ## 🚀 Overview
-**Rhythm Circles** is an interactive web-based game that blends engaging gameplay with a musical rhythm theme. Players click on circles that appear in sync with the beat to score points, and upon reaching certain milestones, a special event is triggered.
+**Rhythm Game** is an interactive web-based game that blends engaging gameplay with a musical rhythm theme. Players click on circles that appear in sync with the beat to score points, and upon reaching certain milestones, a special event is triggered.
 
 ---
 
@@ -24,8 +24,8 @@
 
 1. **Clone the repository**  
     ```bash
-    git clone https://github.com/yourusername/rhythm-circles.git
-    cd rhythm-circles
+    git clone https://github.com/Jose-Angel-Sanchez/Rhythm-Game
+    cd rhythm-game
     ```
 2. **Install dependencies** (if any; for pure HTML/JS/CSS, skip this step).
 3. **Open the game**  
@@ -51,13 +51,6 @@
   - Open `index.html` in your browser.
   - Play through the game, ensuring circles spawn, scoring works, and the special event triggers at 25 points.
   - Test both "Yes" and "No" responses to the event.
-- **Automated Testing:**  
-  - *(Optional)* Add unit tests for game logic using [Jest](https://jestjs.io/) or similar frameworks.
-  - Example:
-     ```bash
-     npm install
-     npm test
-     ```
 
 ---
 
