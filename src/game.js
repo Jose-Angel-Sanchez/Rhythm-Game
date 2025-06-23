@@ -12,7 +12,7 @@ function resizeCanvas() {
   canvas.height = height;
 }
 
-// Estado global
+// Global state
 let score = 0;
 let level = 1;
 let circles = [];
@@ -26,9 +26,7 @@ let circleAnimPhase = 0;
 let shakeTime = 0;
 let flashTime = 0;
 
-
-
-// --- Sincronización de parpadeo con agudos de la música ---
+// --- Flash sync with music highs ---
 let audioContext = null;
 let analyser = null;
 let sourceNode = null;
@@ -36,7 +34,7 @@ let freqData = null;
 
 let audioElement = null;
 
-//Musica
+// Music
 const levelSongs = [
   'assets/music/music1.mp3',
   'assets/music/music2.mp3',
@@ -48,8 +46,7 @@ const levelSongs = [
   'assets/music/music8.mp3'
 ];
 
-
-// Configuración de puntos por nivel
+// Level points configuration
 const levelConfig = [
   { points: 10 },
   { points: 23 },
@@ -61,15 +58,12 @@ const levelConfig = [
   { points: 190 } 
 ];
 
-
 function spawnCircle() {
-  // Ajusta tamaño de las esferas: 30% más pequeñas en móvil
+  // Adjust sphere size: 30% smaller on mobile
   const baseRadius = 30;
-  const mobile = width <= 800 || height > width; // consider portrait/orientation
+  const mobile = width <= 800 || height > width;
   const r = mobile ? baseRadius * 0.7 : baseRadius;
-  // Trayectoria fija: cada círculo tiene su propio ángulo y velocidad
   const angle = Math.random() * 2 * Math.PI;
-  // Velocidad base incrementada por nivel
   const baseSpeed = 0.7 + Math.random() * 0.4;
   const speed = baseSpeed * (1 + (level - 1) * 0.3);
   return {
@@ -81,16 +75,16 @@ function spawnCircle() {
     vy: Math.sin(angle) * speed,
     _floatX: 0,
     _floatY: 0,
-    redUntil: 0 // timestamp en ms hasta cuando está roja
+    redUntil: 0 // timestamp in ms until when it's red
   };
 }
 
 function makeCircleRed(circle) {
-  circle.redUntil = Date.now() + 1000; // 1 segundo
+  circle.redUntil = Date.now() + 1000; // 1 second
 }
 
 function triggerScreenShake() {
-  shakeTime = 20; // frames
+  shakeTime = 30; // frames
   flashTime = 30; // frames (~0.5s at 60fps)
   showRedFlashOverlay();
 }
@@ -101,20 +95,19 @@ function updateCirclesPhysics() {
     const c = circles[i];
     c.x += c.vx;
     c.y += c.vy;
-    // Rebote contra bordes del canvas (En lugar de respawn infinito)
+    // Bounce against canvas edges
     if (c.x + c.r > canvas.width) { c.x = canvas.width - c.r; c.vx *= -1; }
     if (c.x - c.r < 0) { c.x = c.r; c.vx *= -1; }
     if (c.y + c.r > canvas.height) { c.y = canvas.height - c.r; c.vy *= -1; }
     if (c.y - c.r < 0) { c.y = c.r; c.vy *= -1; }
   }
-  // Rebote entre esferas: solo intercambia velocidades si colisionan, NO mueve posiciones
+  // Bounce between spheres: only swap velocities if they collide, DO NOT move positions
   for (let i = 0; i < circles.length; i++) {
     for (let j = i + 1; j < circles.length; j++) {
       const a = circles[i], b = circles[j];
       const dx = (a.x) - (b.x);
       const dy = (a.y) - (b.y);
       const dist = Math.sqrt(dx * dx + dy * dy);
-      // Si están lo suficientemente cerca, intercambian velocidades
       if (dist < a.r + b.r) {
         const tx = a.vx;
         const ty = a.vy;
@@ -164,7 +157,7 @@ function draw() {
   ctx.strokeStyle = highlightColor;
   ctx.lineWidth = 2;
   const boxWidth = Math.min(width * 0.8, 320);
-  const boxHeight = 80; // increased for proper spacing
+  const boxHeight = 80;
   const marginTop = 18;
   const xBox = (width / 2 ) - boxWidth/2;
   ctx.beginPath();
@@ -172,31 +165,25 @@ function draw() {
   ctx.fill();
   ctx.stroke();
   ctx.globalAlpha = 1;
-  // Ajustar tipografía del contenedor y espaciar líneas
   ctx.font = `bold ${Math.max(16, width * 0.02)}px Inter, Segoe UI, Arial, sans-serif`;
   ctx.fillStyle = textColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  // Nivel (25% down box)
   ctx.fillText(`Nivel: ${level} / ${levelSongs.length}`, width / 2, marginTop + boxHeight * 0.25);
-  // Límite de puntos para el nivel actual
   let pointsLimit = 10 + (level-1)*10;
   if (typeof levelConfig !== 'undefined' && levelConfig[level-1] && levelConfig[level-1].points) {
     pointsLimit = levelConfig[level-1].points;
   }
-  // Dibujar contenedor de estado con puntos
   ctx.font = `${Math.max(12, width * 0.012)}px Press Start 2P`;
-  // Meta (55% down box)
   ctx.fillStyle = highlightColor;
   ctx.fillText(`Meta: ${pointsLimit}`, width / 2, marginTop + boxHeight * 0.55);
-  // Puntos (85% down box)
   ctx.fillStyle = textColor;
   ctx.fillText(`Puntos: ${score}`, width / 2, marginTop + boxHeight * 0.85);
   ctx.restore();
 
   updateCirclesPhysics();
 
-  // Parpadeo sincronizado (SOLO si hay música que yo mismo coloqué en el juego)
+  // Flash sync (ONLY if there's music I placed in the game)
   let glow = 0.5;
   let pulseColorMod = 0;
   let pulseSat = 80;
@@ -204,10 +191,7 @@ function draw() {
   if (audioElement && !audioElement.paused && !audioElement.ended) {
     const bass = getHighsLevel();
     glow = 0.5 + 1.5 * bass;
-    // Parpadeo global: cambia el color base de todas las esferas según graves
-    // Hacemos el cambio de color MUY notorio:
     pulseColorMod = 180 * bass;
-    // Adjust brightness and saturation; darker for light theme
     if (isLight) {
       pulseSat = 80 + 10 * bass;
       pulseLum = 30 + 20 * bass;
@@ -220,7 +204,6 @@ function draw() {
     const c = circles[i];
     const x = c.x + c._floatX;
     const y = c.y + c._floatY;
-    // Determina si está roja
     let isRed = c.redUntil && Date.now() < c.redUntil;
     let hue, sat, lum, alpha;
     if (isRed) {
@@ -229,7 +212,7 @@ function draw() {
       lum = 55;
       alpha = 0.7;
     } else {
-      const pulseColorMod = 0; // puedes dejarlo si quieres efecto musical
+      const pulseColorMod = 0;
       const pulseSat = 80;
       const pulseLum = 60;
       hue = 220 + 60 * Math.sin(circleAnimPhase + i * 0.7) + pulseColorMod;
@@ -253,7 +236,7 @@ function draw() {
   if (shakeTime > 0) ctx.restore();
 }
 
-// Bucle de juego
+// Game loop
 function gameLoop() {
   if (!playing) return;
   ctx.restore();
@@ -265,15 +248,12 @@ for (let i = levelConfig.length; i < levelSongs.length; i++) {
   levelConfig.push({ points: Math.round((45 + (i-1)*25) / 2) });
 }
 
-
-// ————— Menú de Pausa —————
+// ————— Pause Menu —————
 function pauseGame() {
-  // Sólo limpia el menú de pausa
   if (pauseMenu) {
     pauseMenu.remove();
     pauseMenu = null;
   }
-  // Detener spawn de nuevas esferas
   if (spawnIntervalHandle) {
     clearInterval(spawnIntervalHandle);
     spawnIntervalHandle = null;
@@ -283,19 +263,17 @@ function pauseGame() {
 }
 
 function showPauseMenu() {
-  // Stop any existing game and UI
   closeAllMenus();
   pauseGame();
   isPaused = true;
   playing = false;
   if (audioElement) audioElement.pause();
-  // Menu mode: mostrar fullscreen, ocultar pausa (corregido)
   mobilePauseBtn.style.display = 'none';
   fullscreenBtn.style.display = 'block';
 
   pauseMenu = document.createElement('div');
   pauseMenu.id = 'pause-menu-container';
-  pauseMenu.classList.add('menu-container'); // Apply common menu styling
+  pauseMenu.classList.add('menu-container');
 
   pauseMenu.innerHTML = `
     <div>
@@ -328,28 +306,27 @@ function showPauseMenu() {
   themeTogglePause.onclick = () => {
     if (document.body.classList.contains('theme-dark')) {
       document.body.classList.replace('theme-dark', 'theme-light');
-      themeTogglePause.textContent = 'Modo Oscuro';
+      themeTogglePause.textContent = 'Modo Claro';
     } else {
       document.body.classList.replace('theme-light', 'theme-dark');
-      themeTogglePause.textContent = 'Modo Claro';
+      themeTogglePause.textContent = 'Modo Oscuro';
     }
   };
   pauseContainer.appendChild(themeTogglePause);
 
-  // Volumen
+  // Volume
   document.getElementById('pause-volume').oninput = (e) => {
     if (audioElement) audioElement.volume = parseFloat(e.target.value);
   };
 
-  // Brillo
+  // Brightness
   document.getElementById('pause-brightness').oninput = (e) => {
     brightness = parseFloat(e.target.value);
     document.body.style.filter = `brightness(${brightness})`;
   };
 
-  // Reanudar
+  // Resume
   document.getElementById('pause-resume').onclick = () => {
-    //MOstramos el botón de pausa y ocultamos el de fullscreen
     mobilePauseBtn.style.display = 'block';
     fullscreenBtn.style.display = 'none';
     pauseGame();
@@ -359,11 +336,9 @@ function showPauseMenu() {
       audioElement.play().catch(console.error);
     }
     playing = true;
-    // Reanudar spawn de esferas sin limpiar las existentes
     const spawnIntervalMs = Math.max(150, (1000 - (level - 1) * 100) / 2);
     spawnIntervalHandle = setInterval(() => {
       if (circles.length >= maxCircles) {
-        // Si ya hay demasiadas esferas, elimina la más antigua
         circles.shift();
       } else {
         const c = spawnCircle();
@@ -378,7 +353,7 @@ function showPauseMenu() {
     showStartMenu(true);
   };
 
-  // Reiniciar
+  // Restart
   document.getElementById('pause-restart').onclick = () => {
     pauseGame();
     score = 0;
@@ -388,7 +363,7 @@ function showPauseMenu() {
   };
 }
 
-// Atajo para pausar con Escape
+// Pause with Escape key
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (playing && !isPaused) {
@@ -399,13 +374,12 @@ window.addEventListener('keydown', e => {
   }
 });
 
-// --- Cambia de canción al cambiar de nivel ---
+// --- Change song when changing level ---
 function playSongForLevel(level) {
   if (audioElement) {
     audioElement.pause();
     audioElement = null;
   }
-  // Usa el formato soportado por el navegador (mp3 u ogg)
   let songBase = levelSongs[Math.max(0, Math.min(level - 1, levelSongs.length - 1))].replace(/\.mp3$/, '');
   let audioSrc = '';
   if (audioCanPlay('audio/ogg') && fileExists(songBase + '.ogg')) {
@@ -421,12 +395,12 @@ function audioCanPlay(type) {
   return !!a.canPlayType && a.canPlayType(type) !== '';
 }
 
-// Dummy fileExists: asume que los archivos existen, pero puedes mejorarlo con fetch si quieres robustez
+// Dummy fileExists: assumes files exist, you can improve with fetch for robustness
 function fileExists(path) {
   return true;
 }
 
-// --- Modifica nextLevel y startGame para cambiar la canción ---
+// --- Modify nextLevel and startGame to change the song ---
 function nextLevel() {
   if (level === 1) {
     level = 2;
@@ -452,7 +426,7 @@ function nextLevel() {
   playSongForLevel(level);
 }
 
-// ————— Inicio y flujo de niveles —————
+// ————— Start and level flow —————
 function startGame(fromPause = false) {
   resizeCanvas();
   if (!fromPause) {
@@ -465,15 +439,13 @@ function startGame(fromPause = false) {
   playSongForLevel(level);
   levelStartTime = Date.now();
   hasScheduled = false;
-  // Begin spawning circles synced with music
   scheduleCirclesWithMusic();
   requestAnimationFrame(gameLoop);
-  // Mostrar botón de pausa, ocultar fullscreen (corregido)
   mobilePauseBtn.style.display = 'block';
   fullscreenBtn.style.display = 'none';
 }
 
-// ————— Menú de Inicio —————
+// ————— Start Menu —————
 function showStartMenu(force = false) {
   if (!force && (playing || isPaused)) return;
 
@@ -495,7 +467,6 @@ function showStartMenu(force = false) {
     </div>
   `;
   document.body.appendChild(menu);
-  // Menu mode: mostrar fullscreen, ocultar pausa (corregido)
   mobilePauseBtn.style.display = 'none';
   fullscreenBtn.style.display = 'block';
 
@@ -516,10 +487,10 @@ function showStartMenu(force = false) {
   themeToggleBtn.onclick = () => {
     if (document.body.classList.contains('theme-dark')) {
       document.body.classList.replace('theme-dark', 'theme-light');
-      themeToggleBtn.textContent = 'Modo Oscuro';
+      themeToggleBtn.textContent = 'Modo Claro';
     } else {
       document.body.classList.replace('theme-light', 'theme-dark');
-      themeToggleBtn.textContent = 'Modo Claro';
+      themeToggleBtn.textContent = 'Modo Oscuro';
     }
   };
   menu.querySelector('div').appendChild(themeToggleBtn);
@@ -553,7 +524,6 @@ function showStartMenu(force = false) {
     }
   };
 
-  // Permite que la tabla se actualice si se vuelve al menú tras un nuevo récord
   recordsPanel.style.display = 'none';
 
   document.getElementById('start-btn').onclick = () => {
@@ -567,18 +537,21 @@ function showStartMenu(force = false) {
     panel.innerHTML = `
       <b>Instrucciones:</b><br>
       - Haz clic en las esferas para sumar puntos.<br>
-      - Las esferas parpadean al ritmo de la música.<br>
-      - Debes alcanzar la meta de puntos antes de que termine la canción.<br>
-      - Al completar un nivel, verás tu tiempo y podrás avanzar.<br>
-      - ¡Intenta superar tu récord en cada nivel!<br><br>
+      - Algunas esferas se vuelven rojas: ¡evítalas! Si haces clic en una roja, pierdes un punto y la pantalla tiembla.<br>
+      - Las esferas rebotan y parpadean al ritmo de la música.<br>
+      - Debes alcanzar la meta de puntos para completar el nivel.<br>
+      - Al completar un nivel, verás tu tiempo y cuántas estrellas lograste.<br>
+      - ¡Intenta superar tu récord en cada nivel y completa todos los niveles!<br><br>
       <b>Controles:</b><br>
       - Mouse/touch: Haz clic o toca las esferas.<br>
       - ESC: Pausa/reanuda el juego.<br>
+      - Botón de pausa (móvil): Pausa el juego.<br>
+      - Botón de pantalla completa: Cambia entre pantalla completa y ventana.<br>
+      - Puedes cambiar entre modo claro y oscuro desde los menús.<br>
     `;
   };
   document.getElementById('exit-btn').onclick = () => window.close();
 
-  // Ensure instructions panel scrolls and is placed correctly
   const howtoPanel = document.getElementById('howto-panel');
   howtoPanel.addEventListener('scroll', e => e.stopPropagation());
 }
@@ -603,10 +576,8 @@ fullscreenBtn.onclick = () => {
   }
 };
 document.body.appendChild(fullscreenBtn);
-// Initial visibility: pause hidden, fullscreen hidden
 mobilePauseBtn.style.display = 'none';
 fullscreenBtn.style.display = 'none';
-
 
 // Pause on device orientation change to prevent distortion
 window.addEventListener('orientationchange', () => {
@@ -617,7 +588,7 @@ window.addEventListener('orientationchange', () => {
 
 showStartMenu(true);
 
-// --- Sincronización de audio y esferas —————
+// --- Audio and sphere sync —————
 
 function setupAudioSync(mp3Path) {
   if (audioContext) {
@@ -658,7 +629,7 @@ function setupAudioSync(mp3Path) {
 function getHighsLevel() {
   if (!analyser || !freqData) return 0;
   analyser.getByteFrequencyData(freqData);
-  // Toma la energía de los graves (por ejemplo, 40Hz a 250Hz)
+  // Take the energy of the bass (e.g., 40Hz to 250Hz)
   const sampleRate = audioContext.sampleRate;
   const binCount = analyser.frequencyBinCount;
   const minHz = 40;
@@ -674,24 +645,22 @@ function getHighsLevel() {
   return count > 0 ? sum / count / 255 : 0;
 }
 
-// Llama setupAudioSync('assets/tu-cancion.mp3') para activar la sincronización con agudos
-// Ejemplo: setupAudioSync('assets/mi-cancion.mp3');
-
 canvas.addEventListener('click', (e) => {
   if (!playing) return;
-  // Obtener posición del mouse relativa al canvas
+  // Get mouse position relative to canvas
   const rect = canvas.getBoundingClientRect();
   const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
   const my = (e.clientY - rect.top) * (canvas.height / rect.height);
-  // Buscar la esfera más cercana primero
+  // Find the closest sphere first
   let clickedIndex = -1;
   let minDist = Infinity;
+  const clickRangeFactor = 1.25; // Increase click range by 25%
   for (let i = 0; i < circles.length; i++) {
     const c = circles[i];
     const dx = mx - (c.x + (c._floatX || 0));
     const dy = my - (c.y + c._floatY);
     const dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist < c.r && dist < minDist) {
+    if (dist < c.r * clickRangeFactor && dist < minDist) {
       minDist = dist;
       clickedIndex = i;
     }
@@ -710,19 +679,18 @@ canvas.addEventListener('click', (e) => {
   }
 });
 
-// --- Aparición de esferas sincronizada con el BPM de la música ---
+// --- Sphere appearance synced with music BPM ---
 let circleQueue = [];
 let circleTimers = [];
 let lastCircleTime = 0;
-let bpm = 120; // Valor por defecto, puedes ajustar o detectar automáticamente
-let spawnIntervalHandle = null;  // handle for continuous spawn
-let hasScheduled = false;        // flag to avoid re-scheduling on resume
+let bpm = 120; 
+let spawnIntervalHandle = null;
+let hasScheduled = false;
 let maxCircles = 15;
 
 function estimateBPM() {
-  // Si quieres detección automática, puedes usar una librería externa o un valor fijo por canción
-  // Aquí puedes personalizar el BPM por canción si lo sabes
-  // Ejemplo simple:
+  // If you want automatic detection, you can use an external library or a fixed value per song
+  // Example:
   const bpmMap = {
     'music1': 120,
     'music2': 140,
@@ -740,23 +708,21 @@ function estimateBPM() {
       }
     }
   }
-  return 120; // default
+  return 120;
 }
 
 function scheduleCirclesWithMusic() {
-  // Limpia esferas y intervalos previos
   circles = [];
   if (spawnIntervalHandle) clearInterval(spawnIntervalHandle);
   const spawnIntervalMs = Math.max(150, (1000 - (level - 1) * 100) / 2);
   spawnIntervalHandle = setInterval(() => {
     if (circles.length >= maxCircles) {
-      // Si ya hay demasiadas esferas, elimina la más antigua
       circles.shift();
     } else {
       const c = spawnCircle();
       circles.push(c);
     }
-    // Aleatoriamente vuelve roja una esfera existente
+    // Randomly turn an existing sphere red
     if (circles.length > 0 && Math.random() < 0.22) {
       const idx = Math.floor(Math.random() * circles.length);
       makeCircleRed(circles[idx]);
@@ -764,15 +730,14 @@ function scheduleCirclesWithMusic() {
   }, spawnIntervalMs);
 }
 
-// --- SCORE Y AVANCE DE NIVEL ---
+// --- SCORE AND LEVEL PROGRESS ---
 let levelStartTime = null;
 
 function startLevel() {
   circles = Array.from({length: 10}, spawnCircle);
   levelStartTime = Date.now();
-  hasScheduled = false;  // reset scheduling for new level
+  hasScheduled = false;
   playSongForLevel(level);
-  // Mostrar botón de pausa, ocultar fullscreen (corregido)
   mobilePauseBtn.style.display = 'block';
   fullscreenBtn.style.display = 'none';
 }
@@ -780,7 +745,6 @@ function startLevel() {
 function checkLevelUp() {
   const cfg = levelConfig[level-1];
   if (score >= cfg.points) {
-    // Calcula tiempo y muestra panel de score
     const timeMs = Date.now() - levelStartTime;
     showScorePanel(timeMs);
     playing = false;
@@ -789,18 +753,17 @@ function checkLevelUp() {
 }
 
 function showScorePanel(timeMs) {
-  // Guardar récord si es el mejor tiempo
   localRecords.saveRecord(level, timeMs);
   closeAllMenus();
   setTimeout(()=>{
-    // --- Lógica de estrellas ---
+    // --- Star logic ---
     const secondsRaw = timeMs / 1000;
     const seconds = parseFloat(secondsRaw.toFixed(2));
     const thresholdThree = 15 + (level - 1) * 5;
     const thresholdTwo = 30 + (level - 1) * 5;
     const stars = seconds <= thresholdThree ? 3 : seconds <= thresholdTwo ? 2 : 1;
 
-    // --- Panel visual ---
+    // --- Visual panel ---
     const panel = document.createElement('div');
     panel.id = 'score-panel';
     panel.classList.add('menu-container');
@@ -815,7 +778,6 @@ function showScorePanel(timeMs) {
       </div>
     `;
     document.body.appendChild(panel);
-    // Menu mode: mostrar fullscreen, ocultar pausa (corregido)
     mobilePauseBtn.style.display = 'none';
     fullscreenBtn.style.display = 'block';
 
@@ -827,26 +789,26 @@ function showScorePanel(timeMs) {
     themeToggleScore.onclick = () => {
       if (document.body.classList.contains('theme-dark')) {
         document.body.classList.replace('theme-dark', 'theme-light');
-        themeToggleScore.textContent = 'Modo Oscuro';
+        themeToggleScore.textContent = 'Modo Claro';
       } else {
         document.body.classList.replace('theme-light', 'theme-dark');
-        themeToggleScore.textContent = 'Modo Claro';
+        themeToggleScore.textContent = 'Modo Oscuro';
       }
     };
     scoreContainer.appendChild(themeToggleScore);
 
-    // Botones de navegación
+    // Navigation buttons
     document.getElementById('next-level-btn').onclick = () => {
       closeAllMenus(); panel.remove();
       if (level < levelSongs.length) { level++; score = 0; playing = true; startLevel(); gameLoop(); }
-      else { alert('¡Felicidades! Completaste todos los niveles.'); showStartMenu(true); }
+      else { alert('¡Felicidades! Has completado todos los niveles.'); showStartMenu(true); }
     };
     document.getElementById('restart-btn').onclick = () => { closeAllMenus(); panel.remove(); score = 0; playing = true; startLevel(); gameLoop(); };
     document.getElementById('menu-btn').onclick = () => { closeAllMenus(); panel.remove(); showStartMenu(true); };
   },500)
 }
 
-// Función para cerrar todos los menús activos
+// Function to close all active menus
 function closeAllMenus() {
   if (menu) { menu.remove(); menu = null; }
   if (pauseMenu) { pauseMenu.remove(); pauseMenu = null; }
@@ -854,7 +816,7 @@ function closeAllMenus() {
   if (scorePanel) { scorePanel.remove(); }
 }
 
-// --- Overlay rojo para flash global ---
+// --- Red overlay for global flash ---
 let redFlashOverlay = document.getElementById('red-flash-overlay');
 if (!redFlashOverlay) {
   redFlashOverlay = document.createElement('div');
@@ -878,5 +840,5 @@ function showRedFlashOverlay() {
   redFlashOverlay.style.opacity = 1;
   setTimeout(() => {
     redFlashOverlay.style.opacity = 0;
-  }, 220); // Duración similar al flash original
+  }, 220);
 }
