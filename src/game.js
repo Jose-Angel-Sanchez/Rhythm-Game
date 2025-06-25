@@ -654,7 +654,7 @@ canvas.addEventListener('click', (e) => {
   // Find the closest sphere first
   let clickedIndex = -1;
   let minDist = Infinity;
-  const clickRangeFactor = 1.25; // Increase click range by 25%
+  const clickRangeFactor = 2; // Increase click range by 25%
   for (let i = 0; i < circles.length; i++) {
     const c = circles[i];
     const dx = mx - (c.x + (c._floatX || 0));
