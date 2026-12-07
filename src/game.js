@@ -1,5 +1,5 @@
 import localRecords from './localRecords.js';
-import { LEVELS, starsFor, judge, pointsFor, createBeatDetector, isUnlocked, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, beatIndex, distanceToBeat, DEFAULT_TEMPO, isUnlocked, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -40,11 +40,12 @@ let combo = 0;
 let maxCombo = 0;
 let perfects = 0;
 let elapsed = 0;
-let lastBeatAt = -Infinity;
+let lastBeatIndex = null;
+let currentSong = '';
+const tempoCache = new Map();
 let beatPulse = 0;
 let shake = 0;
 let flash = 0;
-let detectBeat = createBeatDetector();
 let countdownTimer = null;
 let previewTimer = null;
 let wheelLock = 0;
@@ -130,16 +131,22 @@ function ensureAudioGraph() {
   }
 }
 
-function bassEnergy() {
-  if (!analyser) return 0;
-  analyser.getByteFrequencyData(freqData);
-  const binHz = audioContext.sampleRate / analyser.fftSize;
-  const from = Math.max(1, Math.floor(40 / binHz));
-  const to = Math.max(from, Math.ceil(180 / binHz));
-  let sum = 0;
-  for (let i = from; i <= to; i++) sum += freqData[i];
-  return sum / ((to - from + 1) * 255);
+function loadTempo(src) {
+  if (tempoCache.has(src) || !location.protocol.startsWith('http') || !window.OfflineAudioContext) return;
+  tempoCache.set(src, null);
+  fetch(src)
+    .then((response) => response.arrayBuffer())
+    .then((data) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data))
+    .then((buffer) => {
+      const hop = 512;
+      const samples = buffer.getChannelData(0).subarray(0, Math.min(buffer.length, buffer.sampleRate * 90));
+      tempoCache.set(src, analyzeTempo(onsetEnvelope(samples, buffer.sampleRate, hop), hop / buffer.sampleRate));
+    })
+    .catch(() => tempoCache.set(src, DEFAULT_TEMPO));
 }
+
+const currentTempo = () => tempoCache.get(currentSong) || DEFAULT_TEMPO;
+const songTime = () => (!audio.paused && audio.readyState > 1 ? audio.currentTime : elapsed);
 
 function playAudio() {
   audio.play().catch(() => {});
@@ -147,6 +154,8 @@ function playAudio() {
 
 function loadSong(number) {
   const src = `${LEVELS[number - 1].song}.${songFormat}`;
+  currentSong = src;
+  loadTempo(src);
   if (!audio.src.endsWith(src)) audio.src = src;
 }
 
@@ -194,9 +203,8 @@ function startLevel(number) {
   maxCombo = 0;
   perfects = 0;
   elapsed = 0;
-  lastBeatAt = -Infinity;
+  lastBeatIndex = null;
   beatPulse = 0;
-  detectBeat = createBeatDetector();
   audio.pause();
   loadSong(number);
   audio.currentTime = 0;
@@ -231,6 +239,7 @@ function pause() {
   if (state !== 'playing' && state !== 'countdown') return;
   clearTimeout(countdownTimer);
   audio.pause();
+  for (const s of spheres) s.heldBy = undefined;
   $('pause-level').textContent = `Nivel ${level.number} · ${level.difficulty}`;
   show('pause');
 }
@@ -247,18 +256,23 @@ function createSphere(ambient = false) {
   const angle = Math.random() * TAU;
   const speed = (36 + Math.random() * 34) * (ambient ? 0.6 : level.speed);
   const top = topBound();
-  const life = ambient ? 8 + Math.random() * 6 : level.lifetime;
+  const hazard = !ambient && Math.random() < level.hazardChance;
+  const hold = !ambient && !hazard && Math.random() < level.holdChance ? 0.7 + Math.random() * 0.6 : 0;
+  const life = ambient ? 8 + Math.random() * 6 : level.lifetime + hold;
   return {
     x: r + Math.random() * Math.max(1, width - 2 * r),
     y: top + r + Math.random() * Math.max(1, height - top - 2 * r),
     r,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
+    vx: hold ? 0 : Math.cos(angle) * speed,
+    vy: hold ? 0 : Math.sin(angle) * speed,
+    hold,
+    progress: 0,
+    heldBy: undefined,
     hue: 185 + Math.random() * 100,
     age: 0,
     life,
     ambient,
-    hazardAt: !ambient && Math.random() < level.hazardChance ? 0.6 + Math.random() * Math.max(0.2, life - 1.6) : Infinity,
+    hazardAt: hazard ? 0.6 + Math.random() * Math.max(0.2, life - 1.6) : Infinity,
   };
 }
 
@@ -287,6 +301,7 @@ function moveSpheres(dt) {
 function ageSpheres(dt, scoring) {
   for (let i = spheres.length - 1; i >= 0; i--) {
     const s = spheres[i];
+    if (s.heldBy !== undefined) continue;
     s.age += dt;
     if (s.age < s.life) continue;
     spheres.splice(i, 1);
@@ -296,10 +311,22 @@ function ageSpheres(dt, scoring) {
 
 function update(dt) {
   elapsed += dt;
-  if (detectBeat(bassEnergy(), elapsed)) {
-    lastBeatAt = elapsed;
+  const k = beatIndex(currentTempo(), songTime());
+  if (k !== lastBeatIndex) {
+    lastBeatIndex = k;
     beatPulse = 1;
-    for (let i = 0; i < level.perBeat && spheres.length < level.maxSpheres; i++) spheres.push(createSphere());
+    if (k % level.beatsPerSpawn === 0) {
+      for (let i = 0; i < level.perBeat && spheres.length < level.maxSpheres; i++) spheres.push(createSphere());
+    }
+  }
+  for (const s of [...spheres]) {
+    if (s.heldBy === undefined) continue;
+    s.progress = Math.min(1, s.progress + dt / s.hold);
+    if (s.progress >= 1) {
+      spheres.splice(spheres.indexOf(s), 1);
+      award(s, s.grade, 1, 'Mantenido');
+      if (state !== 'playing') return;
+    }
   }
   moveSpheres(dt);
   ageSpheres(dt, true);
@@ -308,9 +335,9 @@ function update(dt) {
 
 function ambient(dt) {
   elapsed += dt;
-  const beat = audio.paused ? elapsed - lastBeatAt > 0.65 : detectBeat(bassEnergy(), elapsed);
-  if (beat) {
-    lastBeatAt = elapsed;
+  const k = audio.paused ? Math.floor(elapsed / 0.65) : beatIndex(currentTempo(), songTime());
+  if (k !== lastBeatIndex) {
+    lastBeatIndex = k;
     beatPulse = 1;
   }
   if (spheres.length < 7 && Math.random() < dt * 1.2) spheres.push(createSphere(true));
@@ -322,6 +349,7 @@ function findSphere(x, y) {
   let found = -1;
   let best = Infinity;
   spheres.forEach((s, index) => {
+    if (s.heldBy !== undefined) return;
     const distance = Math.hypot(x - s.x, y - s.y);
     if (distance < Math.max(s.r * 1.35, 28) && distance < best) {
       best = distance;
@@ -360,16 +388,35 @@ function hit(event) {
     updateHud();
     return;
   }
-  const grade = judge(elapsed - lastBeatAt);
-  const points = pointsFor(grade);
+  const grade = judge(distanceToBeat(currentTempo(), songTime()));
+  if (s.hold) {
+    s.heldBy = event.pointerId;
+    s.grade = grade;
+    spheres.push(s);
+    return;
+  }
+  award(s, grade, 0, '');
+}
+
+function award(s, grade, bonus, label) {
+  const points = pointsFor(grade) + bonus;
   score += points;
   combo += 1;
   maxCombo = Math.max(maxCombo, combo);
   if (grade === 'perfect') perfects += 1;
   burst(s, s.hue);
-  popup(s.x, s.y - s.r, grade === 'perfect' ? `Perfecto +${points}` : `+${points}`, s.hue);
+  popup(s.x, s.y - s.r, `${label || (grade === 'perfect' ? 'Perfecto' : '')} +${points}`.trim(), s.hue);
   updateHud();
   if (score >= level.goal) completeLevel();
+}
+
+function release(event) {
+  const s = spheres.find((sphere) => sphere.heldBy === event.pointerId);
+  if (!s || state !== 'playing') return;
+  spheres.splice(spheres.indexOf(s), 1);
+  combo = 0;
+  popup(s.x, s.y - s.r, 'Soltaste', 0);
+  updateHud();
 }
 
 function completeLevel() {
@@ -482,6 +529,7 @@ function selectLevel(number) {
 function barLevels() {
   const values = new Array(BARS);
   const live = analyser && !audio.paused;
+  if (live) analyser.getByteFrequencyData(freqData);
   for (let i = 0; i < BARS; i++) {
     const mirrored = i < BARS / 2 ? i : BARS - 1 - i;
     if (live) {
@@ -547,7 +595,24 @@ function drawSphere(s) {
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, TAU);
   ctx.stroke();
-  if (!s.ambient) {
+  if (s.hold) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 14}%, 0.35)`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r + 13, 0, TAU);
+    ctx.stroke();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 18}%, 0.95)`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r + 13, -Math.PI / 2, -Math.PI / 2 + TAU * s.progress);
+    ctx.stroke();
+    ctx.fillStyle = palette.light ? '#15122a' : '#ffffff';
+    ctx.font = '800 10px Inter, "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(s.heldBy === undefined ? 'MANTÉN' : `${Math.round(s.progress * 100)}%`, s.x, s.y);
+  }
+  if (!s.ambient && s.heldBy === undefined) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 14}%, 0.45)`;
     ctx.beginPath();
@@ -680,6 +745,8 @@ $('carousel').addEventListener('wheel', (event) => {
 }, { passive: false });
 
 canvas.addEventListener('pointerdown', hit);
+window.addEventListener('pointerup', release);
+window.addEventListener('pointercancel', release);
 document.addEventListener('pointerdown', unlockAudio);
 $('play-btn').addEventListener('click', () => {
   unlockAudio();

@@ -14,6 +14,8 @@ export const LEVELS = GOALS.map((goal, i) => ({
   speed: 1 + i * 0.18,
   lifetime: Math.max(2.4, 4.6 - i * 0.3),
   hazardChance: 0.12 + i * 0.025,
+  holdChance: 0.14 + i * 0.02,
+  beatsPerSpawn: i < 2 ? 2 : 1,
 }));
 
 export function starsFor(goal, seconds) {
@@ -22,26 +24,71 @@ export function starsFor(goal, seconds) {
   return 1;
 }
 
-export function judge(secondsSinceBeat) {
-  return secondsSinceBeat <= 0.12 ? 'perfect' : 'good';
+export function judge(secondsFromBeat) {
+  return secondsFromBeat <= 0.1 ? 'perfect' : 'good';
 }
 
 export function pointsFor(grade) {
   return grade === 'perfect' ? 2 : 1;
 }
 
-export function createBeatDetector({ threshold = 1.3, floor = 0.16, minGap = 0.26, fallback = 0.85, decay = 0.9 } = {}) {
-  let average = 0;
-  let last = -Infinity;
-  return (energy, time) => {
-    const onset = energy > floor && energy > average * threshold && time - last >= minGap;
-    average = average * decay + energy * (1 - decay);
-    if (onset || time - last >= fallback) {
-      last = time;
-      return true;
+export const DEFAULT_TEMPO = { period: 0.5, phase: 0 };
+
+export function onsetEnvelope(samples, sampleRate, hop = 512) {
+  const frames = Math.floor(samples.length / hop);
+  const envelope = new Float32Array(frames);
+  const alpha = 1 - Math.exp((-2 * Math.PI * 150) / sampleRate);
+  let low = 0;
+  let previous = 0;
+  for (let f = 0; f < frames; f++) {
+    let energy = 0;
+    for (let i = f * hop, end = i + hop; i < end; i++) {
+      low += alpha * (samples[i] - low);
+      energy += low * low;
     }
-    return false;
-  };
+    energy = Math.sqrt(energy / hop);
+    envelope[f] = Math.max(0, energy - previous);
+    previous = energy;
+  }
+  return envelope;
+}
+
+export function analyzeTempo(envelope, hopSeconds, minBpm = 80, maxBpm = 160) {
+  const minLag = Math.round(60 / maxBpm / hopSeconds);
+  const maxLag = Math.round(60 / minBpm / hopSeconds);
+  if (envelope.length < maxLag * 4) return DEFAULT_TEMPO;
+  let bestLag = minLag;
+  let bestScore = -Infinity;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let score = 0;
+    for (let i = lag; i < envelope.length; i++) score += envelope[i] * envelope[i - lag];
+    score /= envelope.length - lag;
+    if (score > bestScore) {
+      bestScore = score;
+      bestLag = lag;
+    }
+  }
+  let bestOffset = 0;
+  let bestSum = -Infinity;
+  for (let offset = 0; offset < bestLag; offset++) {
+    let sum = 0;
+    for (let i = offset; i < envelope.length; i += bestLag) sum += envelope[i];
+    if (sum > bestSum) {
+      bestSum = sum;
+      bestOffset = offset;
+    }
+  }
+  return { period: bestLag * hopSeconds, phase: bestOffset * hopSeconds };
+}
+
+export function beatIndex(tempo, time) {
+  return Math.floor((time - tempo.phase) / tempo.period);
+}
+
+export function distanceToBeat(tempo, time) {
+  const k = beatIndex(tempo, time);
+  const before = tempo.phase + k * tempo.period;
+  return Math.min(time - before, before + tempo.period - time);
 }
 
 export function isUnlocked(levelNumber, records) {

@@ -8,7 +8,8 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 
 ## Gameplay
 
-- Spheres spawn on the beats detected in real time from the song (Web Audio API bass analysis), with a steady fallback during quiet passages.
+- Each song is analyzed when it loads to find its tempo and beat phase, and spheres spawn on that beat grid.
+- Hold spheres stay in place and show a ring: press and keep holding until it fills for a bonus point.
 - A hit right on the beat is **Perfect** (+2); any other hit is +1.
 - Spheres blink before turning red. Hitting a red sphere costs 1 point and breaks the combo.
 - Reach the level goal to unlock the next one. Stars depend on how fast you clear the level.
@@ -28,7 +29,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 |------|-------------|
 | `index.html` | Screens (menu, countdown, pause, results) and HUD |
 | `src/game.js` | Game loop, rendering, audio analysis and screen flow |
-| `src/logic.js` | Level configuration, scoring, stars and beat detection |
+| `src/logic.js` | Level configuration, scoring, stars and tempo analysis |
 | `src/localRecords.js` | Best times stored in `localStorage` |
 | `src/style.css` | Dark and light themes |
 | `assets/music/` | One song per level in OGG and MP3 |
