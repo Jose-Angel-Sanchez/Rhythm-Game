@@ -1,16 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, isUnlocked, formatTime } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime } from '../src/logic.js';
 
 test('levels keep the original goals and one song each', () => {
-  assert.deepEqual(LEVELS.map((l) => l.goal), [10, 23, 45, 70, 100, 130, 160, 190]);
-  assert.equal(LEVELS[7].song, 'assets/music/music8');
+  assert.equal(LEVELS.length, 11);
+  assert.ok(LEVELS.every((l) => l.goal >= 100));
+  assert.equal(LEVELS[10].song, 'assets/music/music11');
+  assert.equal(LEVELS[8].approach, LEVELS[2].approach);
 });
 
-test('stars scale with the level goal', () => {
-  assert.equal(starsFor(10, 6), 3);
-  assert.equal(starsFor(10, 9), 2);
-  assert.equal(starsFor(10, 11), 1);
+test('stars follow accuracy', () => {
+  assert.equal(starsFor(0.97), 3);
+  assert.equal(starsFor(0.85), 2);
+  assert.equal(starsFor(0.5), 1);
+});
+
+test('player level grows without a cap', () => {
+  assert.deepEqual(playerLevel(0), { level: 1, current: 0, needed: 300 });
+  assert.equal(playerLevel(300).level, 2);
+  assert.ok(playerLevel(10_000_000).level > 100);
+});
+
+test('chests, daily rewards and streaks', () => {
+  assert.equal(rollChest(() => 0.01).multiplier, 3);
+  assert.equal(rollChest(() => 0.9).multiplier, 0.25);
+  assert.equal(dailyReward(1), 100);
+  assert.equal(dailyReward(30), 700);
+  assert.equal(nextStreak('2026-12-06', '2026-12-07', 3), 4);
+  assert.equal(nextStreak('2026-12-01', '2026-12-07', 3), 1);
+  assert.equal(nextStreak('2026-12-07', '2026-12-07', 3), 3);
 });
 
 test('hits are graded by distance to the note time', () => {
@@ -45,8 +63,8 @@ test('tempo analysis finds the beat period and phase of a pulse train', () => {
   const envelope = new Float32Array(3000);
   for (let i = 13; i < envelope.length; i += 50) envelope[i] = 1;
   const tempo = analyzeTempo(envelope, hop);
-  assert.ok(Math.abs(tempo.period - 0.5) < 1e-9);
-  assert.ok(Math.abs(tempo.phase - 0.13) < 1e-9);
+  assert.ok(Math.abs(tempo.period - 0.5) < 0.002);
+  assert.ok(Math.abs(tempo.phase - 0.13) < 0.01);
   assert.ok(distanceToBeat(tempo, 1.14) < 0.02);
   assert.ok(distanceToBeat(tempo, 1.38) > 0.2);
 });

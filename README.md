@@ -2,7 +2,7 @@
 
 ![Rhythm Circles](assets/banner.png)
 
-Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 8 levels, each with its own song.
+Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 11 levels, each with its own song.
 
 **Play:** https://rhythm-game-joseangelsanchezs-projects.vercel.app/
 
@@ -14,9 +14,12 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Red notes with an ✕ are bombs: touching one costs a point and breaks the combo.
 - Combos raise a fever multiplier (×2 from 15, ×3 from 30) with hit sounds, milestones and particles.
 - Finishing a level fades the music and the screen out with a celebration before the results appear.
-- Reach the level goal to unlock the next one. Stars depend on how fast you clear the level.
+- Reach the level goal to unlock the next one. Stars depend on accuracy.
 - The title screen and level select preview each song with a live audio visualizer.
-- Best times, volume and theme are saved in the browser.
+- Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
+- Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
+- Levels 9 to 11 are piano pieces with gentler charts.
+- Best times, stars, points, volume and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
 
 | Control | Action |
@@ -33,7 +36,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 | `index.html` | Screens (menu, countdown, pause, results) and HUD |
 | `src/game.js` | Game loop, rendering, audio analysis and screen flow |
 | `src/logic.js` | Level configuration, scoring, stars and tempo analysis |
-| `src/localRecords.js` | Best times stored in `localStorage` |
+| `src/localRecords.js` | Best times and reward progress stored in `localStorage` |
 | `src/style.css` | Dark and light themes |
 | `assets/music/` | One song per level in OGG and MP3 |
 | `test/` | Unit tests for the game logic |
@@ -58,7 +61,9 @@ Uses the built-in Node.js test runner (Node 18 or newer), with no dependencies.
 
 ## Music notice
 
-The songs in `assets/music/` were generated with [Suno](https://suno.com/) under its free plan. They are provided for demonstration and personal use only. Do not redistribute them or use them in commercial projects.
+Songs 1 to 8 in `assets/music/` were generated with [Suno](https://suno.com/) under its free plan. They are provided for demonstration and personal use only. Do not redistribute them or use them in commercial projects.
+
+Songs 9 to 11 are synthesized piano arrangements of public domain works by Beethoven (Ode to Joy, Für Elise) and Pachelbel (Canon in D).
 
 ## License
 

@@ -1,5 +1,5 @@
 import localRecords from './localRecords.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, analyzeTempo, onsetEnvelope, beatIndex, buildChart, DEFAULT_TEMPO, HIT_WINDOW, isUnlocked, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, DEFAULT_TEMPO, HIT_WINDOW, isUnlocked, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -50,6 +50,10 @@ let score = 0;
 let combo = 0;
 let maxCombo = 0;
 let perfects = 0;
+let hits = 0;
+let misses = 0;
+let progress = localRecords.getProgress();
+let chestOpened = true;
 let elapsed = 0;
 let lastBeatIndex = null;
 let beatPulse = 0;
@@ -118,6 +122,7 @@ function resize() {
 function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   $('hud').hidden = !['playing', 'countdown', 'pause', 'ending'].includes(name);
+  $('profile').hidden = !['title', 'select'].includes(name);
   state = name;
   screens[name]?.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
 }
@@ -177,7 +182,7 @@ function analyzeSong(src) {
       const hop = 512;
       const hopSeconds = hop / buffer.sampleRate;
       const envelope = onsetEnvelope(buffer.getChannelData(0), buffer.sampleRate, hop);
-      const tempo = analyzeTempo(envelope.subarray(0, Math.round(90 / hopSeconds)), hopSeconds);
+      const tempo = analyzeTempo(envelope, hopSeconds);
       tempoBySong.set(src, tempo);
       return { envelope, hopSeconds, tempo, duration: buffer.duration };
     })().catch(() => null);
@@ -252,6 +257,8 @@ function startLevel(number) {
   combo = 0;
   maxCombo = 0;
   perfects = 0;
+  hits = 0;
+  misses = 0;
   elapsed = 0;
   clockBase = 0;
   noteIndex = 0;
@@ -475,6 +482,7 @@ function hit(event) {
     shake = reducedMotion.matches ? 0 : 0.35;
     burst(s, 350, 20);
     popup(s.x, s.y - s.r, 'BOMBA -1', 350, 20);
+    misses += 1;
     tone(70, 0.35, 'square', 0.14);
     updateHud();
     return;
@@ -508,6 +516,7 @@ function release(event) {
 }
 
 function award(s, grade, bonus, label) {
+  hits += 1;
   combo += 1;
   maxCombo = Math.max(maxCombo, combo);
   const multiplier = multiplierFor(combo);
@@ -532,6 +541,7 @@ function award(s, grade, bonus, label) {
 }
 
 function miss(s, label) {
+  misses += 1;
   if (combo >= 10) banner('COMBO PERDIDO', 0, 0.8);
   combo = 0;
   popup(s.x, s.y - s.r, label, 0, 16);
@@ -566,7 +576,20 @@ function completeLevel() {
   const timeMs = Math.round(elapsed * 1000);
   const previous = localRecords.getRecord(level.number);
   const isRecord = localRecords.saveRecord(level.number, timeMs);
-  const stars = starsFor(level.goal, elapsed);
+  const accuracy = hits / Math.max(1, hits + misses);
+  const stars = starsFor(accuracy);
+  const earned = score + stars * 50 + maxCombo * 2;
+  progress.bestStars[level.number] = Math.max(progress.bestStars[level.number] || 0, stars);
+  const levelBefore = playerLevel(progress.total).level;
+  bank(earned);
+  const levelAfter = playerLevel(progress.total).level;
+  $('results-earned').textContent = `+${earned.toLocaleString('es-MX')} pts`;
+  $('results-levelup').hidden = levelAfter === levelBefore;
+  $('results-levelup').textContent = `¡Subiste a nivel ${levelAfter}!`;
+  chestOpened = false;
+  $('chest-btn').disabled = false;
+  $('chest-btn').classList.remove('opened', 'jackpot');
+  $('chest-label').textContent = 'Abrir cofre de recompensa';
   const last = level.number === LEVELS.length;
   const starsEl = $('results-stars');
   $('results-level').textContent = `Nivel ${level.number} · ${level.difficulty}`;
@@ -577,7 +600,7 @@ function completeLevel() {
   $('results-record').hidden = !(isRecord && previous !== null);
   $('results-time').textContent = formatTime(timeMs);
   $('results-best').textContent = formatTime(previous === null ? timeMs : Math.min(previous, timeMs));
-  $('results-perfect').textContent = String(perfects);
+  $('results-perfect').textContent = `${perfects} · ${Math.round(accuracy * 100)}%`;
   $('results-combo').textContent = String(maxCombo);
   $('next-btn').hidden = last;
   $('retry-btn').toggleAttribute('data-autofocus', last);
@@ -587,6 +610,67 @@ function completeLevel() {
   panel.classList.add('arming');
   setTimeout(() => panel.classList.remove('arming'), 900);
   show('results');
+}
+
+function bank(points) {
+  progress.total += Math.max(0, Math.round(points));
+  localRecords.saveProgress(progress);
+  renderProfile();
+}
+
+function renderProfile() {
+  const { level: playerLvl, current, needed } = playerLevel(progress.total);
+  const pct = Math.round((current / needed) * 100);
+  $('profile-level').textContent = `Nv ${playerLvl}`;
+  $('profile-total').textContent = `${progress.total.toLocaleString('es-MX')} pts`;
+  $('xp-fill').style.width = `${pct}%`;
+  $('xp-bar').setAttribute('aria-valuenow', String(pct));
+  $('xp-bar').setAttribute('aria-label', `Experiencia: ${current} de ${needed} para el nivel ${playerLvl + 1}`);
+}
+
+function openChest() {
+  if (chestOpened) return;
+  chestOpened = true;
+  const earned = Number($('results-earned').textContent.replace(/\D/g, '')) || 0;
+  const { multiplier, label } = rollChest();
+  const bonus = Math.max(25, Math.round(earned * multiplier));
+  const levelBefore = playerLevel(progress.total).level;
+  bank(bonus);
+  const button = $('chest-btn');
+  button.disabled = true;
+  button.classList.add('opened');
+  button.classList.toggle('jackpot', multiplier >= 3);
+  $('chest-label').textContent = `${label} +${bonus.toLocaleString('es-MX')} pts`;
+  const notes = multiplier >= 3 ? [0, 4, 7, 12, 16, 19, 24] : multiplier >= 1 ? [0, 4, 7, 12] : [0, 7];
+  notes.forEach((step, i) => tone(523.25 * 2 ** (step / 12), 0.3, 'triangle', 0.12, i * 0.07));
+  if (playerLevel(progress.total).level > levelBefore) {
+    $('results-levelup').hidden = false;
+    $('results-levelup').textContent = `¡Subiste a nivel ${playerLevel(progress.total).level}!`;
+  }
+}
+
+function today() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function checkDaily() {
+  const day = today();
+  if (progress.lastDaily === day) return;
+  const streak = progress.lastDaily ? nextStreak(progress.lastDaily, day, progress.streak) : 1;
+  $('daily-title').textContent = `Día ${streak} de racha`;
+  $('daily-amount').textContent = `+${dailyReward(streak)} pts`;
+  $('daily-track').innerHTML = [1, 2, 3, 4, 5, 6, 7].map((n) => `<li class="${n < Math.min(streak, 7) ? 'done' : n === Math.min(streak, 7) ? 'today' : ''}">${n}<small>+${dailyReward(n)}</small></li>`).join('');
+  $('daily').hidden = false;
+  $('daily-claim').onclick = () => {
+    progress.streak = streak;
+    progress.lastDaily = day;
+    bank(dailyReward(streak));
+    $('daily').hidden = true;
+    [0, 4, 7, 12].forEach((step, i) => tone(659.25 * 2 ** (step / 12), 0.25, 'triangle', 0.12, i * 0.08));
+    $('play-btn').focus();
+  };
+  $('daily-claim').focus();
 }
 
 function updateHud() {
@@ -611,7 +695,7 @@ function renderCarousel() {
   for (const l of LEVELS) {
     const best = records[l.number];
     const unlocked = isUnlocked(l.number, records);
-    const stars = best ? starsFor(l.goal, best / 1000) : 0;
+    const stars = best ? progress.bestStars[l.number] || 1 : 0;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `level-card${unlocked ? '' : ' locked'}`;
@@ -973,7 +1057,11 @@ $('retry-btn').addEventListener('click', () => startLevel(level.number));
 $('next-btn').addEventListener('click', () => startLevel(level.number + 1));
 $('fullscreen-btn').addEventListener('click', toggleFullscreen);
 $('fullscreen-btn').hidden = !document.fullscreenEnabled;
-document.querySelectorAll('[data-go-menu]').forEach((button) => button.addEventListener('click', openSelect));
+document.querySelectorAll('[data-go-menu]').forEach((button) => button.addEventListener('click', () => {
+  if (state === 'pause' && score > 0) bank(Math.round(score / 2));
+  openSelect();
+}));
+$('chest-btn').addEventListener('click', openChest);
 document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.addEventListener('click', () => {
   settings.theme = settings.theme === 'light' ? 'dark' : 'light';
   saveSettings();
@@ -1024,7 +1112,9 @@ applyTheme();
 resize();
 const records = localRecords.getAllRecords();
 selectedLevel = Math.max(...LEVELS.filter((l) => isUnlocked(l.number, records)).map((l) => l.number));
+renderProfile();
 show('title');
+checkDaily();
 requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

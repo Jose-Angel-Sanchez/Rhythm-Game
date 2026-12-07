@@ -1,26 +1,60 @@
-export const GOALS = [10, 23, 45, 70, 100, 130, 160, 190];
+export const GOALS = [110, 140, 350, 130, 260, 520, 380, 800, 390, 150, 240];
+const TIERS = [0, 1, 2, 3, 4, 5, 6, 7, 2, 3, 4];
 
-const DIFFICULTIES = ['Fácil', 'Normal', 'Difícil', 'Intenso', 'Experto', 'Experto+', 'Maestro', 'Leyenda'];
-const HUES = [190, 160, 120, 45, 20, 340, 290, 255];
+const DIFFICULTIES = ['Fácil', 'Normal', 'Difícil', 'Intenso', 'Experto', 'Experto+', 'Maestro', 'Leyenda', 'Piano I', 'Piano II', 'Piano III'];
+const HUES = [190, 160, 120, 45, 20, 340, 290, 255, 210, 175, 310];
 
-export const LEVELS = GOALS.map((goal, i) => ({
-  number: i + 1,
+export const LEVELS = GOALS.map((goal, index) => {
+  const i = TIERS[index];
+  return {
+  number: index + 1,
   goal,
-  difficulty: DIFFICULTIES[i],
-  hue: HUES[i],
-  song: `assets/music/music${i + 1}`,
+  difficulty: DIFFICULTIES[index],
+  hue: HUES[index],
+  song: `assets/music/music${index + 1}`,
   approach: Math.max(0.6, 1.15 - i * 0.07),
   subdivision: i < 2 ? 1 : 2,
   density: Math.min(0.85, 0.45 + i * 0.06),
   holdEvery: Math.max(5, 9 - i),
   bombEvery: i < 1 ? 0 : Math.max(7, 14 - i),
   minGap: Math.max(0.2, 0.5 - i * 0.045),
-}));
+  };
+});
 
-export function starsFor(goal, seconds) {
-  if (seconds <= goal * 0.6) return 3;
-  if (seconds <= goal) return 2;
+export function starsFor(accuracy) {
+  if (accuracy >= 0.95) return 3;
+  if (accuracy >= 0.8) return 2;
   return 1;
+}
+
+export function playerLevel(total) {
+  let level = 1;
+  let floor = 0;
+  let need = 300;
+  while (total >= floor + need) {
+    floor += need;
+    level += 1;
+    need = Math.round(300 * level ** 1.35);
+  }
+  return { level, current: total - floor, needed: need };
+}
+
+export function rollChest(random = Math.random) {
+  const roll = random();
+  if (roll < 0.04) return { multiplier: 3, label: '¡JACKPOT!' };
+  if (roll < 0.18) return { multiplier: 1, label: '¡Cofre épico!' };
+  if (roll < 0.5) return { multiplier: 0.5, label: 'Cofre raro' };
+  return { multiplier: 0.25, label: 'Cofre común' };
+}
+
+export function dailyReward(streak) {
+  return 100 * Math.min(Math.max(1, streak), 7);
+}
+
+export function nextStreak(lastDay, today, streak) {
+  if (lastDay === today) return streak;
+  const gap = Math.round((Date.parse(today) - Date.parse(lastDay)) / 86400000);
+  return gap === 1 ? streak + 1 : 1;
 }
 
 export const HIT_WINDOW = 0.16;
@@ -53,16 +87,23 @@ function seeded(seed) {
 export function buildChart(envelope, hopSeconds, tempo, options, duration = envelope.length * hopSeconds) {
   const { subdivision = 1, density = 0.5, holdEvery = 8, bombEvery = 0, minGap = 0.25, seed = 7 } = options;
   const step = tempo.period / subdivision;
-  const radius = Math.max(1, Math.round(0.04 / hopSeconds));
-  const strengthAt = (time) => {
+  const radius = Math.max(1, Math.round(Math.min(0.07, step * 0.3) / hopSeconds));
+  const peakNear = (time) => {
     const center = Math.round(time / hopSeconds);
     let peak = 0;
-    for (let i = Math.max(0, center - radius); i <= Math.min(envelope.length - 1, center + radius); i++) peak = Math.max(peak, envelope[i]);
-    return peak;
+    let at = center;
+    for (let i = Math.max(0, center - radius); i <= Math.min(envelope.length - 1, center + radius); i++) {
+      if (envelope[i] > peak) {
+        peak = envelope[i];
+        at = i;
+      }
+    }
+    return { peak, at: at * hopSeconds };
   };
   const slots = [];
   for (let time = tempo.phase; time < duration - 0.5; time += step) {
-    if (time >= 1) slots.push({ time, strength: strengthAt(time), onBeat: Math.abs((time - tempo.phase) / tempo.period - Math.round((time - tempo.phase) / tempo.period)) < 0.01 });
+    const { peak, at } = peakNear(time);
+    if (time >= 1) slots.push({ time: peak > 0 ? at : time, strength: peak, onBeat: Math.abs((time - tempo.phase) / tempo.period - Math.round((time - tempo.phase) / tempo.period)) < 0.01 });
   }
   const sorted = slots.map((slot) => slot.strength).sort((a, b) => a - b);
   const threshold = sorted[Math.floor(sorted.length * (1 - density))] ?? 0;
@@ -147,7 +188,21 @@ export function analyzeTempo(envelope, hopSeconds, minBpm = 80, maxBpm = 160) {
       bestOffset = offset;
     }
   }
-  return { period: bestLag * hopSeconds, phase: bestOffset * hopSeconds };
+  let period = bestLag;
+  let phase = bestOffset;
+  let best = -Infinity;
+  for (let candidate = bestLag - 1; candidate <= bestLag + 1; candidate += 0.02) {
+    for (let offset = 0; offset < candidate; offset += 0.5) {
+      let sum = 0;
+      for (let position = offset; position < envelope.length; position += candidate) sum += envelope[Math.round(position)];
+      if (sum > best) {
+        best = sum;
+        period = candidate;
+        phase = offset;
+      }
+    }
+  }
+  return { period: period * hopSeconds, phase: phase * hopSeconds };
 }
 
 export function beatIndex(tempo, time) {

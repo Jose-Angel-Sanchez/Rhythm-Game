@@ -25,4 +25,28 @@ function getRecord(level) {
   return getAllRecords()[level] ?? null;
 }
 
-export default { saveRecord, getRecord, getAllRecords };
+const PROGRESS_KEY = 'rhythmGameProgress';
+
+function getProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? '{}');
+    return {
+      total: Number(saved.total) || 0,
+      bestStars: saved.bestStars && typeof saved.bestStars === 'object' ? saved.bestStars : {},
+      streak: Number(saved.streak) || 0,
+      lastDaily: typeof saved.lastDaily === 'string' ? saved.lastDaily : '',
+    };
+  } catch {
+    return { total: 0, bestStars: {}, streak: 0, lastDaily: '' };
+  }
+}
+
+function saveProgress(progress) {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  } catch {
+    return;
+  }
+}
+
+export default { saveRecord, getRecord, getAllRecords, getProgress, saveProgress };
