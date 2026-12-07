@@ -1,25 +1,50 @@
-export const GOALS = [300, 350, 900, 350, 700, 1400, 1000, 2150, 1050, 400, 650];
-const TIERS = [0, 1, 2, 3, 4, 5, 6, 7, 2, 3, 4];
+const TRACKS = [
+  ['piano-twinkle', 'Estrellita', 0, 50, 500, 0.5],
+  ['piano-ode', 'Oda a la alegría', 0, 210, 600, 0.42],
+  ['piano-minuet', 'Minueto en Sol', 1, 140, 550, 0.45],
+  ['piano-greensleeves', 'Greensleeves', 1, 100, 550, 0.42],
+  ['piano-elise', 'Para Elisa', 2, 175, 550, 0.6],
+  ['piano-canon', 'Canon en Re', 2, 310, 550, 0.46],
+  ['piano-king', 'Rey de la montaña', 3, 15, 600, 0.4],
+  ['piano-turca', 'Marcha turca', 4, 330, 800, 0.5],
+  ['music1', 'Fácil', 1, 190, 450],
+  ['music2', 'Normal', 2, 160, 500],
+  ['music3', 'Difícil', 3, 120, 600],
+  ['music4', 'Intenso', 3, 45, 700],
+  ['music5', 'Experto', 4, 20, 750],
+  ['music6', 'Experto+', 5, 340, 800],
+  ['music7', 'Maestro', 6, 290, 800],
+  ['music8', 'Leyenda', 7, 255, 1050],
+];
 
-const DIFFICULTIES = ['Fácil', 'Normal', 'Difícil', 'Intenso', 'Experto', 'Experto+', 'Maestro', 'Leyenda', 'Piano I', 'Piano II', 'Piano III'];
-const HUES = [190, 160, 120, 45, 20, 340, 290, 255, 210, 175, 310];
-
-export const LEVELS = GOALS.map((goal, index) => {
-  const i = TIERS[index];
-  return {
+export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
   number: index + 1,
+  id,
   goal,
-  difficulty: DIFFICULTIES[index],
-  hue: HUES[index],
-  song: `assets/music/music${index + 1}`,
-  life: Math.max(0.95, 1.6 - i * 0.09),
-  subdivision: i < 2 ? 1 : 2,
-  density: Math.min(0.85, 0.45 + i * 0.06),
-  holdEvery: Math.max(5, 9 - i),
-  bombEvery: i < 1 ? 0 : Math.max(7, 14 - i),
-  minGap: Math.max(0.2, 0.5 - i * 0.045),
+  difficulty,
+  hue,
+  tier,
+  price: index === 0 ? 0 : 100 + 150 * (index + 1),
+  song: `assets/music/${id}`,
+  tempo: period ? { period, phase: 0.5 % period } : null,
+  life: Math.max(0.95, 1.6 - tier * 0.09),
+  holdEvery: Math.max(6, 10 - tier),
+  bombEvery: tier < 1 ? 0 : Math.max(8, 15 - tier),
+}));
+
+export const SPAWN_UPGRADES = [1500, 4000, 9000];
+
+export function chartOptions(level, boost = 0) {
+  const density = Math.min(0.9, 0.6 + level.tier * 0.045);
+  const minGap = Math.max(0.14, 0.34 - level.tier * 0.03);
+  return {
+    ...level,
+    subdivision: boost >= 2 ? 4 : 2,
+    density: Math.min(0.97, density + boost * 0.08),
+    minGap: minGap * (1 - boost * 0.18),
+    seed: level.number * 97,
   };
-});
+}
 
 export function starsFor(accuracy) {
   if (accuracy >= 0.95) return 3;
@@ -61,8 +86,8 @@ export const MAX_POINTS = 10;
 
 export function judge(reaction, life) {
   const fraction = reaction / life;
-  if (fraction <= 0.3) return 'perfect';
-  return fraction <= 0.6 ? 'great' : 'good';
+  if (fraction <= 0.4) return 'perfect';
+  return fraction <= 0.7 ? 'great' : 'good';
 }
 
 export function pointsFor(reaction, life) {
@@ -106,13 +131,23 @@ export function buildChart(envelope, hopSeconds, tempo, options, duration = enve
   }
   const sorted = slots.map((slot) => slot.strength).sort((a, b) => a - b);
   const threshold = sorted[Math.floor(sorted.length * (1 - density))] ?? 0;
+  return placeNotes(slots.filter((slot) => slot.strength >= threshold && slot.strength > 0), tempo, options);
+}
+
+export function chartFromNotes(notes, tempo, options) {
+  const onBeat = (time) => Math.abs((time - tempo.phase) / tempo.period - Math.round((time - tempo.phase) / tempo.period)) < 0.01;
+  return placeNotes(notes.map(([time, dur]) => ({ time, dur, onBeat: onBeat(time) })), tempo, options);
+}
+
+function placeNotes(slots, tempo, options) {
+  const { holdEvery = 8, bombEvery = 0, minGap = 0.25, seed = 7 } = options;
+  const holdLength = Math.max(0.6, tempo.period * 1.5);
   const random = seeded(seed);
   const notes = [];
   let x = 0.5;
   let y = 0.5;
   let holdDue = false;
   for (const slot of slots) {
-    if (slot.strength < threshold || slot.strength <= 0) continue;
     if (notes.length && slot.time - notes[notes.length - 1].time < minGap - 1e-6) continue;
     const index = notes.length;
     const angle = random() * Math.PI * 2;
@@ -122,7 +157,12 @@ export function buildChart(envelope, hopSeconds, tempo, options, duration = enve
     const note = { time: slot.time, x, y, hold: false, bomb: false };
     if (holdEvery && index % holdEvery === holdEvery - 1) holdDue = true;
     if (bombEvery && index % bombEvery === bombEvery - 1 && !slot.onBeat) note.bomb = true;
-    else if (holdDue && slot.onBeat) {
+    else if (slot.dur !== undefined) {
+      if (slot.dur >= holdLength) {
+        note.hold = true;
+        note.holdEnd = slot.time + slot.dur * 0.85;
+      }
+    } else if (holdDue && slot.onBeat) {
       holdDue = false;
       note.hold = true;
       note.holdEnd = slot.time + tempo.period * (random() < 0.5 ? 1 : 2);
@@ -214,8 +254,9 @@ export function distanceToBeat(tempo, time) {
   return Math.min(time - before, before + tempo.period - time);
 }
 
-export function isUnlocked(levelNumber, records) {
-  return levelNumber === 1 || Boolean(records[levelNumber - 1]);
+export function isUnlocked(levelNumber, records, owned = []) {
+  const level = LEVELS[levelNumber - 1];
+  return levelNumber === 1 || owned.includes(level.id) || Boolean(records[LEVELS[levelNumber - 2].id]);
 }
 
 export function formatTime(ms) {

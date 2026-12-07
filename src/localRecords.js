@@ -35,9 +35,12 @@ function getProgress() {
       bestStars: saved.bestStars && typeof saved.bestStars === 'object' ? saved.bestStars : {},
       streak: Number(saved.streak) || 0,
       lastDaily: typeof saved.lastDaily === 'string' ? saved.lastDaily : '',
+      spent: Number(saved.spent) || 0,
+      owned: Array.isArray(saved.owned) ? saved.owned : [],
+      spawn: Number(saved.spawn) || 0,
     };
   } catch {
-    return { total: 0, bestStars: {}, streak: 0, lastDaily: '' };
+    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0 };
   }
 }
 

@@ -1,12 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions } from '../src/logic.js';
 
-test('levels keep the original goals and one song each', () => {
-  assert.equal(LEVELS.length, 11);
+test('piano songs come first and every level has a goal and price', () => {
+  assert.equal(LEVELS.length, 16);
+  assert.ok(LEVELS.slice(0, 8).every((l) => l.song.startsWith('assets/music/piano-') && l.tempo));
+  assert.equal(LEVELS[8].song, 'assets/music/music1');
   assert.ok(LEVELS.every((l) => l.goal >= 100));
-  assert.equal(LEVELS[10].song, 'assets/music/music11');
-  assert.equal(LEVELS[8].life, LEVELS[2].life);
+  assert.equal(LEVELS[0].price, 0);
+  assert.ok(LEVELS.slice(1).every((l, i) => l.price > LEVELS[i].price));
+});
+
+test('spawn upgrade adds notes without changing the song tempo', () => {
+  const base = chartOptions(LEVELS[4], 0);
+  const boosted = chartOptions(LEVELS[4], 3);
+  assert.ok(boosted.density > base.density);
+  assert.ok(boosted.minGap < base.minGap);
+  assert.ok(boosted.subdivision >= base.subdivision);
+  assert.equal(boosted.tempo, base.tempo);
 });
 
 test('stars follow accuracy', () => {
@@ -82,7 +93,8 @@ test('onset envelope rises on a bass hit', () => {
 test('levels unlock in order', () => {
   assert.equal(isUnlocked(1, {}), true);
   assert.equal(isUnlocked(2, {}), false);
-  assert.equal(isUnlocked(2, { 1: 9000 }), true);
+  assert.equal(isUnlocked(2, { [LEVELS[0].id]: 9000 }), true);
+  assert.equal(isUnlocked(5, {}, [LEVELS[4].id]), true);
 });
 
 test('time is shown in seconds', () => {

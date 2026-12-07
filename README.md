@@ -2,7 +2,7 @@
 
 ![Rhythm Circles](assets/banner.png)
 
-Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 11 levels, each with its own song.
+Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 16 levels, each with its own song.
 
 **Play:** https://rhythm-game-joseangelsanchezs-projects.vercel.app/
 
@@ -18,7 +18,9 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - The title screen and level select preview each song with a live audio visualizer.
 - Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
 - Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
-- Levels 9 to 11 are piano pieces with gentler charts.
+- The first 8 levels are classical piano pieces played at their natural tempo, with variations on each repeat; their notes are charted from the score itself (`piano-*.json`), so every circle lands on a played note; levels 9 to 16 use the original soundtrack.
+- Points can be spent in the shop to buy locked songs or the spawn upgrade, which adds more notes per song without speeding up the music.
+- Opening a reward chest shakes it, bursts light rays and coins and counts up the bonus.
 - Best times, stars, points, volume and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
 
@@ -61,9 +63,9 @@ Uses the built-in Node.js test runner (Node 18 or newer), with no dependencies.
 
 ## Music notice
 
-Songs 1 to 8 in `assets/music/` were generated with [Suno](https://suno.com/) under its free plan. They are provided for demonstration and personal use only. Do not redistribute them or use them in commercial projects.
+Files `music1` to `music8` in `assets/music/` were generated with [Suno](https://suno.com/) under its free plan. They are provided for demonstration and personal use only. Do not redistribute them or use them in commercial projects.
 
-Songs 9 to 11 are synthesized piano arrangements of public domain works by Beethoven (Ode to Joy, Für Elise) and Pachelbel (Canon in D).
+The `piano-*` files are synthesized piano arrangements of public domain works: Twinkle Twinkle Little Star (traditional), Ode to Joy and Für Elise (Beethoven), Minuet in G (Petzold), Greensleeves (traditional), Canon in D (Pachelbel), In the Hall of the Mountain King (Grieg) and Rondo alla Turca (Mozart).
 
 ## License
 

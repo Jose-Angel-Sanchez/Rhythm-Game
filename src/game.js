@@ -1,5 +1,5 @@
 import localRecords from './localRecords.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, DEFAULT_TEMPO, isUnlocked, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, DEFAULT_TEMPO, isUnlocked, chartOptions, SPAWN_UPGRADES, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -243,7 +243,7 @@ function openSelect() {
 
 function startLevel(number) {
   const records = localRecords.getAllRecords();
-  if (!isUnlocked(number, records)) return;
+  if (!isUnlocked(number, records, progress.owned)) return;
   clearTimeout(countdownTimer);
   clearTimeout(previewTimer);
   level = LEVELS[number - 1];
@@ -275,9 +275,14 @@ function startLevel(number) {
   ensureAudioGraph();
   sfx();
   updateHud();
-  const ready = analyzeSong(currentSong).then((result) => {
+  const sheetRequest = level.tempo ? fetch(`${level.song}.json`).then((response) => response.json()).catch(() => null) : Promise.resolve(null);
+  const ready = Promise.all([analyzeSong(currentSong), sheetRequest]).then(([result, sheet]) => {
     analysis = result || fallbackAnalysis();
-    chart = buildChart(analysis.envelope, analysis.hopSeconds, analysis.tempo, { ...level, seed: level.number * 97 }, analysis.duration);
+    if (level.tempo) analysis = { ...analysis, tempo: level.tempo };
+    const options = chartOptions(level, progress.spawn);
+    chart = sheet
+      ? chartFromNotes(sheet.notes, analysis.tempo, options)
+      : buildChart(analysis.envelope, analysis.hopSeconds, analysis.tempo, options, analysis.duration);
   });
   runCountdown(ready);
 }
@@ -570,12 +575,12 @@ function updateEnding(dt) {
 
 function completeLevel() {
   const timeMs = Math.round(elapsed * 1000);
-  const previous = localRecords.getRecord(level.number);
-  const isRecord = localRecords.saveRecord(level.number, timeMs);
+  const previous = localRecords.getRecord(level.id);
+  const isRecord = localRecords.saveRecord(level.id, timeMs);
   const accuracy = hits / Math.max(1, hits + misses);
   const stars = starsFor(accuracy);
   const earned = score + stars * 50 + maxCombo * 2;
-  progress.bestStars[level.number] = Math.max(progress.bestStars[level.number] || 0, stars);
+  progress.bestStars[level.id] = Math.max(progress.bestStars[level.id] || 0, stars);
   const levelBefore = playerLevel(progress.total).level;
   bank(earned);
   const levelAfter = playerLevel(progress.total).level;
@@ -618,7 +623,7 @@ function renderProfile() {
   const { level: playerLvl, current, needed } = playerLevel(progress.total);
   const pct = Math.round((current / needed) * 100);
   $('profile-level').textContent = `Nv ${playerLvl}`;
-  $('profile-total').textContent = `${progress.total.toLocaleString('es-MX')} pts`;
+  $('profile-total').textContent = `${fmt(balance())} pts`;
   $('xp-fill').style.width = `${pct}%`;
   $('xp-bar').setAttribute('aria-valuenow', String(pct));
   $('xp-bar').setAttribute('aria-label', `Experiencia: ${current} de ${needed} para el nivel ${playerLvl + 1}`);
@@ -630,19 +635,112 @@ function openChest() {
   const earned = Number($('results-earned').textContent.replace(/\D/g, '')) || 0;
   const { multiplier, label } = rollChest();
   const bonus = Math.max(25, Math.round(earned * multiplier));
-  const levelBefore = playerLevel(progress.total).level;
-  bank(bonus);
   const button = $('chest-btn');
   button.disabled = true;
-  button.classList.add('opened');
-  button.classList.toggle('jackpot', multiplier >= 3);
-  $('chest-label').textContent = `${label} +${bonus.toLocaleString('es-MX')} pts`;
-  const notes = multiplier >= 3 ? [0, 4, 7, 12, 16, 19, 24] : multiplier >= 1 ? [0, 4, 7, 12] : [0, 7];
-  notes.forEach((step, i) => tone(523.25 * 2 ** (step / 12), 0.3, 'triangle', 0.12, i * 0.07));
-  if (playerLevel(progress.total).level > levelBefore) {
-    $('results-levelup').hidden = false;
-    $('results-levelup').textContent = `¡Subiste a nivel ${playerLevel(progress.total).level}!`;
+  button.classList.add('shaking');
+  $('chest-label').textContent = 'Abriendo…';
+  [0, 2, 4, 7].forEach((step, i) => tone(392 * 2 ** (step / 12), 0.1, 'square', 0.05, i * 0.14));
+  setTimeout(() => {
+    const levelBefore = playerLevel(progress.total).level;
+    bank(bonus);
+    button.classList.remove('shaking');
+    button.classList.add('opened');
+    button.classList.toggle('jackpot', multiplier >= 3);
+    const stage = $('chest-stage');
+    stage.classList.remove('burst', 'big');
+    void stage.offsetWidth;
+    stage.classList.add('burst');
+    stage.classList.toggle('big', multiplier >= 1);
+    spawnCoins(multiplier >= 3 ? 44 : multiplier >= 1 ? 28 : 16);
+    countUp($('chest-label'), label, bonus);
+    const notes = multiplier >= 3 ? [0, 4, 7, 12, 16, 19, 24] : multiplier >= 1 ? [0, 4, 7, 12] : [0, 7, 12];
+    notes.forEach((step, i) => tone(523.25 * 2 ** (step / 12), 0.3, 'triangle', 0.12, i * 0.07));
+    if (playerLevel(progress.total).level > levelBefore) {
+      $('results-levelup').hidden = false;
+      $('results-levelup').textContent = `¡Subiste a nivel ${playerLevel(progress.total).level}!`;
+    }
+  }, 700);
+}
+
+function spawnCoins(count) {
+  const box = $('coins');
+  box.replaceChildren();
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * TAU;
+    const distance = 70 + Math.random() * 130;
+    const coin = document.createElement('i');
+    coin.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
+    coin.style.setProperty('--dy', `${Math.sin(angle) * distance - 50}px`);
+    coin.style.setProperty('--delay', `${Math.random() * 0.2}s`);
+    box.append(coin);
   }
+}
+
+function countUp(element, label, value) {
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 900);
+    element.textContent = `${label} +${fmt(Math.round(value * (1 - (1 - t) ** 3)))} pts`;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function fmt(value) {
+  return value.toLocaleString('es-MX');
+}
+
+function balance() {
+  return progress.total - progress.spent;
+}
+
+function spend(price) {
+  if (balance() < price) return false;
+  progress.spent += price;
+  localRecords.saveProgress(progress);
+  renderProfile();
+  [0, 7, 12, 19].forEach((step, i) => tone(784 * 2 ** (step / 12), 0.18, 'triangle', 0.1, i * 0.06));
+  return true;
+}
+
+function buyLevel(l) {
+  if (!spend(l.price)) return;
+  progress.owned.push(l.id);
+  localRecords.saveProgress(progress);
+  renderCarousel();
+  if (!$('shop').hidden) renderShop();
+}
+
+function buySpawn() {
+  const price = SPAWN_UPGRADES[progress.spawn];
+  if (price === undefined || !spend(price)) return;
+  progress.spawn += 1;
+  localRecords.saveProgress(progress);
+  renderShop();
+}
+
+function renderShop() {
+  $('shop-balance').textContent = `${fmt(balance())} pts disponibles`;
+  const price = SPAWN_UPGRADES[progress.spawn];
+  $('shop-upgrades').innerHTML = `<div class="shop-item">
+    <div><strong>Lluvia de círculos</strong><small>Más círculos por canción sin acelerar la música · ${progress.spawn} / ${SPAWN_UPGRADES.length}</small></div>
+    <button class="btn primary" type="button" data-buy-spawn ${price === undefined || balance() < price ? 'disabled' : ''}>${price === undefined ? 'Máximo' : `${fmt(price)} pts`}</button>
+  </div>`;
+  const records = localRecords.getAllRecords();
+  const locked = LEVELS.filter((l) => !isUnlocked(l.number, records, progress.owned));
+  $('shop-songs').innerHTML = locked.length
+    ? locked.map((l) => `<div class="shop-item" style="--hue: ${l.hue}">
+      <div><strong>${l.number}. ${l.difficulty}</strong><small>Juega sin superar el nivel anterior</small></div>
+      <button class="btn primary" type="button" data-buy-level="${l.number}" ${balance() < l.price ? 'disabled' : ''}>${fmt(l.price)} pts</button>
+    </div>`).join('')
+    : '<p class="hint">Ya tienes todas las canciones.</p>';
+}
+
+function toggleShop(open) {
+  if (open) renderShop();
+  $('shop').hidden = !open;
+  $('shop-btn').setAttribute('aria-expanded', String(open));
+  (open ? $('shop-close') : $('shop-btn')).focus();
 }
 
 function today() {
@@ -685,13 +783,13 @@ function updateHud() {
 
 function renderCarousel() {
   const records = localRecords.getAllRecords();
-  if (!isUnlocked(selectedLevel, records)) selectedLevel = 1;
+  if (!isUnlocked(selectedLevel, records, progress.owned)) selectedLevel = 1;
   const carousel = $('carousel');
   carousel.replaceChildren();
   for (const l of LEVELS) {
-    const best = records[l.number];
-    const unlocked = isUnlocked(l.number, records);
-    const stars = best ? progress.bestStars[l.number] || 1 : 0;
+    const best = records[l.id];
+    const unlocked = isUnlocked(l.number, records, progress.owned);
+    const stars = best ? progress.bestStars[l.id] || 1 : 0;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `level-card${unlocked ? '' : ' locked'}`;
@@ -699,7 +797,7 @@ function renderCarousel() {
     card.style.setProperty('--hue', String(l.hue));
     card.setAttribute('aria-label', unlocked
       ? `Nivel ${l.number}, ${l.difficulty}, meta ${l.goal} puntos${best ? `, mejor tiempo ${formatTime(best)}, ${stars} estrellas` : ''}`
-      : `Nivel ${l.number}, ${l.difficulty}, bloqueado`);
+      : `Nivel ${l.number}, ${l.difficulty}, bloqueado, cuesta ${l.price} puntos`);
     card.innerHTML = `
       <span class="card-number" aria-hidden="true">${String(l.number).padStart(2, '0')}</span>
       <span class="card-difficulty" aria-hidden="true">${l.difficulty}</span>
@@ -709,14 +807,14 @@ function renderCarousel() {
         <div><dt>Meta</dt><dd>${l.goal}</dd></div>
         <div><dt>Mejor</dt><dd>${best ? formatTime(best) : '-'}</dd></div>
       </dl>
-      ${unlocked ? '' : `<span class="lock" aria-hidden="true">${LOCK_ICON}Supera el nivel ${l.number - 1}</span>`}`;
+      ${unlocked ? '' : `<span class="lock" aria-hidden="true">${LOCK_ICON}${fmt(l.price)} pts</span>`}`;
     card.addEventListener('click', () => {
       if (l.number === selectedLevel) startLevel(l.number);
       else selectLevel(l.number);
     });
     carousel.append(card);
   }
-  const cleared = LEVELS.filter((l) => records[l.number]).length;
+  const cleared = LEVELS.filter((l) => records[l.id]).length;
   $('select-progress').textContent = `${cleared} / ${LEVELS.length} completados`;
   layoutCarousel();
 }
@@ -736,11 +834,11 @@ function layoutCarousel() {
     card.setAttribute('aria-current', String(distance === 0));
   }
   const current = LEVELS[selectedLevel - 1];
-  const unlocked = isUnlocked(selectedLevel, records);
+  const unlocked = isUnlocked(selectedLevel, records, progress.owned);
   const start = $('start-btn');
-  start.disabled = !unlocked;
-  start.textContent = unlocked ? `Jugar nivel ${selectedLevel}` : 'Bloqueado';
-  start.setAttribute('aria-label', unlocked ? `Jugar nivel ${selectedLevel}, ${current.difficulty}` : `Nivel ${selectedLevel} bloqueado`);
+  start.disabled = !unlocked && balance() < current.price;
+  start.textContent = unlocked ? `Jugar nivel ${selectedLevel}` : `Comprar · ${fmt(current.price)} pts`;
+  start.setAttribute('aria-label', unlocked ? `Jugar nivel ${selectedLevel}, ${current.difficulty}` : `Comprar nivel ${selectedLevel} por ${current.price} puntos`);
   $('prev-btn').disabled = selectedLevel === 1;
   $('next-level-btn').disabled = selectedLevel === LEVELS.length;
 }
@@ -1045,7 +1143,18 @@ $('howto-close').addEventListener('click', () => toggleHowto(false));
 $('back-btn').addEventListener('click', openTitle);
 $('prev-btn').addEventListener('click', () => selectLevel(selectedLevel - 1));
 $('next-level-btn').addEventListener('click', () => selectLevel(selectedLevel + 1));
-$('start-btn').addEventListener('click', () => startLevel(selectedLevel));
+$('start-btn').addEventListener('click', () => {
+  if (isUnlocked(selectedLevel, localRecords.getAllRecords(), progress.owned)) startLevel(selectedLevel);
+  else buyLevel(LEVELS[selectedLevel - 1]);
+});
+$('shop-btn').addEventListener('click', () => toggleShop($('shop').hidden));
+$('shop-close').addEventListener('click', () => toggleShop(false));
+$('shop').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if ('buySpawn' in button.dataset) buySpawn();
+  else if (button.dataset.buyLevel) buyLevel(LEVELS[Number(button.dataset.buyLevel) - 1]);
+});
 $('pause-btn').addEventListener('click', pause);
 $('resume-btn').addEventListener('click', resume);
 $('restart-btn').addEventListener('click', () => startLevel(level.number));
@@ -1087,6 +1196,10 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('keydown', (event) => {
   unlockAudio();
   const key = event.key;
+  if (!$('shop').hidden) {
+    if (key === 'Escape') toggleShop(false);
+    return;
+  }
   if (state === 'select') {
     if (key === 'ArrowLeft') selectLevel(selectedLevel - 1);
     else if (key === 'ArrowRight') selectLevel(selectedLevel + 1);
@@ -1107,7 +1220,7 @@ window.addEventListener('resize', resize);
 applyTheme();
 resize();
 const records = localRecords.getAllRecords();
-selectedLevel = Math.max(...LEVELS.filter((l) => isUnlocked(l.number, records)).map((l) => l.number));
+selectedLevel = Math.max(...LEVELS.filter((l) => isUnlocked(l.number, records, progress.owned)).map((l) => l.number));
 renderProfile();
 show('title');
 checkDaily();
