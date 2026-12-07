@@ -38,31 +38,67 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
 
-  <section class="screen" data-screen="menu" aria-labelledby="menu-title">
-    <div class="panel wide">
+  <section class="screen menu-screen title-screen" data-screen="title" aria-labelledby="title-heading">
+    <header class="brand">
       <p class="eyebrow">Juego de ritmo</p>
-      <h1 id="menu-title">Rhythm Circles</h1>
-      <p class="lead">Toca las esferas al compás de la música, encadena combos y evita las rojas.</p>
-      <h2 class="section-label">Elige un nivel</h2>
-      <ol class="levels" id="level-list"></ol>
-      <div class="row">
-        <button class="btn primary" id="play-btn" type="button">Jugar</button>
-        <button class="btn" id="howto-btn" type="button" aria-expanded="false" aria-controls="howto">Cómo jugar</button>
-      </div>
-      <div class="howto" id="howto" hidden>
-        <ul>
-          <li>Toca o haz clic en las esferas antes de que desaparezcan.</li>
-          <li>Si aciertas justo en el golpe de la música obtienes <b>Perfecto</b> y sumas 2 puntos.</li>
-          <li>Las esferas parpadean antes de volverse rojas: tocarlas en rojo resta un punto y rompe tu combo.</li>
-          <li>Alcanza la meta del nivel para desbloquear el siguiente. Menos tiempo, más estrellas.</li>
-          <li><kbd>Esc</kbd> o <kbd>P</kbd> pausan el juego.</li>
-        </ul>
-      </div>
-      <div class="settings">
-        <label class="field">Volumen <input type="range" min="0" max="1" step="0.01" data-volume></label>
-        <button class="btn ghost" type="button" data-theme-toggle>Tema claro</button>
-      </div>
+      <h1 id="title-heading"><span>Rhythm</span><span>Circles</span></h1>
+    </header>
+    <button class="play-orb" id="play-btn" type="button" data-autofocus>
+      <span class="play-orb-core">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+        <span>Jugar</span>
+      </span>
+    </button>
+    <p class="hint" id="title-hint">Toca la pantalla para activar la música</p>
+    <nav class="dock" aria-label="Opciones">
+      <button class="icon-btn" id="howto-btn" type="button" aria-label="Cómo jugar" aria-expanded="false" aria-controls="howto">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.2-1.5 2.3M12 18h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Cambiar a tema claro">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <label class="volume-pill">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="sr-only">Volumen</span>
+        <input type="range" min="0" max="1" step="0.01" data-volume>
+      </label>
+    </nav>
+    <div class="panel howto" id="howto" hidden role="dialog" aria-labelledby="howto-title">
+      <h2 id="howto-title">Cómo jugar</h2>
+      <ul>
+        <li>Toca o haz clic en las esferas antes de que su anillo se vacíe.</li>
+        <li>Acierta justo en el golpe de la música para lograr <b>Perfecto</b> y sumar 2 puntos.</li>
+        <li>Las esferas parpadean antes de volverse rojas con una <b>✕</b>: tocarlas resta un punto y rompe tu combo.</li>
+        <li>Alcanza la meta para desbloquear el siguiente nivel. Menos tiempo, más estrellas.</li>
+        <li><kbd>Esc</kbd> o <kbd>P</kbd> pausan. En el menú usa <kbd>←</kbd> <kbd>→</kbd> y <kbd>Enter</kbd>.</li>
+      </ul>
+      <button class="btn primary" id="howto-close" type="button">Entendido</button>
     </div>
+  </section>
+
+  <section class="screen menu-screen select-screen" data-screen="select" hidden aria-labelledby="select-heading">
+    <header class="select-top">
+      <button class="icon-btn" id="back-btn" type="button" aria-label="Volver al inicio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div>
+        <p class="eyebrow">Selección de nivel</p>
+        <h2 id="select-heading">Elige tu pista</h2>
+      </div>
+      <p class="select-progress" id="select-progress">0 / 8</p>
+    </header>
+    <div class="carousel" id="carousel" aria-label="Niveles" aria-roledescription="carrusel"></div>
+    <div class="select-controls">
+      <button class="icon-btn round" id="prev-btn" type="button" aria-label="Nivel anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn primary big" id="start-btn" type="button" data-autofocus>Jugar</button>
+      <button class="icon-btn round" id="next-level-btn" type="button" aria-label="Nivel siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <p class="hint">Desliza o usa <kbd>←</kbd> <kbd>→</kbd> · <kbd>Enter</kbd> para jugar</p>
   </section>
 
   <section class="screen" data-screen="countdown" hidden aria-live="assertive">
@@ -74,19 +110,26 @@
       <p class="eyebrow" id="pause-level">Nivel 1</p>
       <h2 id="pause-title">Pausa</h2>
       <div class="column">
-        <button class="btn primary" id="resume-btn" type="button">Reanudar</button>
+        <button class="btn primary" id="resume-btn" type="button" data-autofocus>Reanudar</button>
         <button class="btn" id="restart-btn" type="button">Reiniciar nivel</button>
-        <button class="btn" data-go-menu type="button">Menú principal</button>
+        <button class="btn" data-go-menu type="button">Selección de nivel</button>
       </div>
       <div class="settings">
-        <label class="field">Volumen <input type="range" min="0" max="1" step="0.01" data-volume></label>
-        <button class="btn ghost" type="button" data-theme-toggle>Tema claro</button>
+        <label class="volume-pill">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="sr-only">Volumen</span>
+          <input type="range" min="0" max="1" step="0.01" data-volume>
+        </label>
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Cambiar a tema claro">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+        </button>
       </div>
     </div>
   </section>
 
   <section class="screen" data-screen="results" hidden aria-labelledby="results-title" aria-live="polite">
-    <div class="panel">
+    <div class="panel results">
       <p class="eyebrow" id="results-level">Nivel 1</p>
       <h2 id="results-title">Nivel completado</h2>
       <p class="stars" id="results-stars"></p>
@@ -98,9 +141,9 @@
         <div><dt>Combo máx.</dt><dd id="results-combo">0</dd></div>
       </dl>
       <div class="column">
-        <button class="btn primary" id="next-btn" type="button">Siguiente nivel</button>
+        <button class="btn primary" id="next-btn" type="button" data-autofocus>Siguiente nivel</button>
         <button class="btn" id="retry-btn" type="button">Repetir nivel</button>
-        <button class="btn" data-go-menu type="button">Menú principal</button>
+        <button class="btn" data-go-menu type="button">Selección de nivel</button>
       </div>
     </div>
   </section>

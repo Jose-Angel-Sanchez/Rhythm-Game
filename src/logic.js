@@ -1,8 +1,13 @@
 export const GOALS = [10, 23, 45, 70, 100, 130, 160, 190];
 
+const DIFFICULTIES = ['Fácil', 'Normal', 'Difícil', 'Intenso', 'Experto', 'Experto+', 'Maestro', 'Leyenda'];
+const HUES = [190, 160, 120, 45, 20, 340, 290, 255];
+
 export const LEVELS = GOALS.map((goal, i) => ({
   number: i + 1,
   goal,
+  difficulty: DIFFICULTIES[i],
+  hue: HUES[i],
   song: `assets/music/music${i + 1}`,
   maxSpheres: 8 + i * 3,
   perBeat: 1 + Math.floor(i / 3),

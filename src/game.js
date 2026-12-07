@@ -6,11 +6,14 @@ const ctx = canvas.getContext('2d');
 const $ = (id) => document.getElementById(id);
 const screens = Object.fromEntries([...document.querySelectorAll('[data-screen]')].map((el) => [el.dataset.screen, el]));
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const root = document.documentElement;
 const TAU = Math.PI * 2;
 const HUD_SPACE = 92;
 const WARNING_TIME = 0.45;
 const HAZARD_TIME = 1.2;
+const BARS = 72;
 const SETTINGS_KEY = 'rhythmGameSettings';
+const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"/></svg>';
 
 const settings = loadSettings();
 const audio = new Audio();
@@ -22,10 +25,11 @@ const songFormat = audio.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp
 let audioContext = null;
 let analyser = null;
 let freqData = null;
+let audioUnlocked = false;
 let palette = null;
 let width = 0;
 let height = 0;
-let state = 'menu';
+let state = 'title';
 let level = LEVELS[0];
 let selectedLevel = 1;
 let spheres = [];
@@ -42,6 +46,8 @@ let shake = 0;
 let flash = 0;
 let detectBeat = createBeatDetector();
 let countdownTimer = null;
+let previewTimer = null;
+let wheelLock = 0;
 let lastFrame = performance.now();
 
 function loadSettings() {
@@ -70,18 +76,18 @@ function applyTheme() {
   document.body.classList.toggle('theme-dark', !light);
   document.querySelector('meta[name="theme-color"]').content = light ? '#f3f2f8' : '#07060d';
   document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
-    button.textContent = light ? 'Tema oscuro' : 'Tema claro';
+    button.setAttribute('aria-label', light ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro');
   });
   palette = {
     light,
     bg: getComputedStyle(document.body).getPropertyValue('--bg').trim(),
     lum: light ? 46 : 62,
-    text: light ? '#15122a' : '#f4f2ff',
   };
 }
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-const topBound = () => (state === 'menu' ? 0 : HUD_SPACE);
+const inMenu = () => state === 'title' || state === 'select';
+const topBound = () => (inMenu() ? 0 : HUD_SPACE);
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -100,7 +106,7 @@ function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   $('hud').hidden = !['playing', 'countdown', 'pause'].includes(name);
   state = name;
-  screens[name]?.querySelector('.btn.primary')?.focus({ preventScroll: true });
+  screens[name]?.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
 }
 
 function ensureAudioGraph() {
@@ -139,8 +145,45 @@ function playAudio() {
   audio.play().catch(() => {});
 }
 
-function startLevel(number) {
+function loadSong(number) {
+  const src = `${LEVELS[number - 1].song}.${songFormat}`;
+  if (!audio.src.endsWith(src)) audio.src = src;
+}
+
+function unlockAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  ensureAudioGraph();
+  $('title-hint').textContent = 'Pulsa Jugar para elegir tu nivel';
+  if (inMenu()) previewSong();
+}
+
+function previewSong() {
+  clearTimeout(previewTimer);
+  if (!audioUnlocked) return;
+  previewTimer = setTimeout(() => {
+    loadSong(selectedLevel);
+    playAudio();
+  }, 220);
+}
+
+function openTitle() {
   clearTimeout(countdownTimer);
+  show('title');
+}
+
+function openSelect() {
+  clearTimeout(countdownTimer);
+  renderCarousel();
+  show('select');
+  previewSong();
+}
+
+function startLevel(number) {
+  const records = localRecords.getAllRecords();
+  if (!isUnlocked(number, records)) return;
+  clearTimeout(countdownTimer);
+  clearTimeout(previewTimer);
   level = LEVELS[number - 1];
   selectedLevel = number;
   spheres = [];
@@ -155,7 +198,9 @@ function startLevel(number) {
   beatPulse = 0;
   detectBeat = createBeatDetector();
   audio.pause();
-  audio.src = `${level.song}.${songFormat}`;
+  loadSong(number);
+  audio.currentTime = 0;
+  audioUnlocked = true;
   ensureAudioGraph();
   updateHud();
   runCountdown();
@@ -186,7 +231,7 @@ function pause() {
   if (state !== 'playing' && state !== 'countdown') return;
   clearTimeout(countdownTimer);
   audio.pause();
-  $('pause-level').textContent = `Nivel ${level.number} de ${LEVELS.length}`;
+  $('pause-level').textContent = `Nivel ${level.number} · ${level.difficulty}`;
   show('pause');
 }
 
@@ -194,13 +239,6 @@ function resume() {
   if (state !== 'pause') return;
   ensureAudioGraph();
   runCountdown();
-}
-
-function goMenu() {
-  clearTimeout(countdownTimer);
-  audio.pause();
-  renderLevels();
-  show('menu');
 }
 
 function createSphere(ambient = false) {
@@ -256,15 +294,13 @@ function ageSpheres(dt, scoring) {
   }
 }
 
-function onBeat() {
-  lastBeatAt = elapsed;
-  beatPulse = 1;
-  for (let i = 0; i < level.perBeat && spheres.length < level.maxSpheres; i++) spheres.push(createSphere());
-}
-
 function update(dt) {
   elapsed += dt;
-  if (detectBeat(bassEnergy(), elapsed)) onBeat();
+  if (detectBeat(bassEnergy(), elapsed)) {
+    lastBeatAt = elapsed;
+    beatPulse = 1;
+    for (let i = 0; i < level.perBeat && spheres.length < level.maxSpheres; i++) spheres.push(createSphere());
+  }
   moveSpheres(dt);
   ageSpheres(dt, true);
   updateHud();
@@ -272,11 +308,12 @@ function update(dt) {
 
 function ambient(dt) {
   elapsed += dt;
-  if (elapsed - lastBeatAt > 0.65) {
+  const beat = audio.paused ? elapsed - lastBeatAt > 0.65 : detectBeat(bassEnergy(), elapsed);
+  if (beat) {
     lastBeatAt = elapsed;
     beatPulse = 1;
   }
-  if (spheres.length < 9 && Math.random() < dt * 1.5) spheres.push(createSphere(true));
+  if (spheres.length < 7 && Math.random() < dt * 1.2) spheres.push(createSphere(true));
   moveSpheres(dt);
   ageSpheres(dt, false);
 }
@@ -343,7 +380,7 @@ function completeLevel() {
   const stars = starsFor(level.goal, elapsed);
   const last = level.number === LEVELS.length;
   const starsEl = $('results-stars');
-  $('results-level').textContent = `Nivel ${level.number} de ${LEVELS.length}`;
+  $('results-level').textContent = `Nivel ${level.number} · ${level.difficulty}`;
   $('results-title').textContent = last ? '¡Completaste todos los niveles!' : 'Nivel completado';
   starsEl.innerHTML = [1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : ''}">★</span>`).join('');
   starsEl.setAttribute('role', 'img');
@@ -354,6 +391,8 @@ function completeLevel() {
   $('results-perfect').textContent = String(perfects);
   $('results-combo').textContent = String(maxCombo);
   $('next-btn').hidden = last;
+  $('retry-btn').toggleAttribute('data-autofocus', last);
+  $('next-btn').toggleAttribute('data-autofocus', !last);
   selectedLevel = last ? level.number : level.number + 1;
   show('results');
 }
@@ -370,33 +409,120 @@ function updateHud() {
   $('hud-time').textContent = formatTime(elapsed * 1000);
 }
 
-function renderLevels() {
+function renderCarousel() {
   const records = localRecords.getAllRecords();
   if (!isUnlocked(selectedLevel, records)) selectedLevel = 1;
-  const list = $('level-list');
-  list.replaceChildren();
+  const carousel = $('carousel');
+  carousel.replaceChildren();
   for (const l of LEVELS) {
     const best = records[l.number];
     const unlocked = isUnlocked(l.number, records);
     const stars = best ? starsFor(l.goal, best / 1000) : 0;
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'level';
-    button.disabled = !unlocked;
-    button.dataset.level = String(l.number);
-    button.setAttribute('aria-pressed', String(l.number === selectedLevel));
-    button.setAttribute('aria-label', unlocked
-      ? `Nivel ${l.number}, meta ${l.goal} puntos${best ? `, mejor tiempo ${formatTime(best)}, ${stars} estrellas` : ''}`
-      : `Nivel ${l.number} bloqueado`);
-    button.innerHTML = `<strong>${l.number}</strong><span class="level-stars" aria-hidden="true">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span><small aria-hidden="true">${best ? formatTime(best) : unlocked ? `Meta ${l.goal}` : 'Bloqueado'}</small>`;
-    button.addEventListener('click', () => {
-      selectedLevel = l.number;
-      list.querySelectorAll('.level').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `level-card${unlocked ? '' : ' locked'}`;
+    card.dataset.level = String(l.number);
+    card.style.setProperty('--hue', String(l.hue));
+    card.setAttribute('aria-label', unlocked
+      ? `Nivel ${l.number}, ${l.difficulty}, meta ${l.goal} puntos${best ? `, mejor tiempo ${formatTime(best)}, ${stars} estrellas` : ''}`
+      : `Nivel ${l.number}, ${l.difficulty}, bloqueado`);
+    card.innerHTML = `
+      <span class="card-number" aria-hidden="true">${String(l.number).padStart(2, '0')}</span>
+      <span class="card-difficulty" aria-hidden="true">${l.difficulty}</span>
+      <span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < l.number ? 'on' : ''}"></i>`).join('')}</span>
+      <span class="card-stars" aria-hidden="true">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : ''}">★</span>`).join('')}</span>
+      <dl class="card-stats" aria-hidden="true">
+        <div><dt>Meta</dt><dd>${l.goal}</dd></div>
+        <div><dt>Mejor</dt><dd>${best ? formatTime(best) : '-'}</dd></div>
+      </dl>
+      ${unlocked ? '' : `<span class="lock" aria-hidden="true">${LOCK_ICON}Supera el nivel ${l.number - 1}</span>`}`;
+    card.addEventListener('click', () => {
+      if (l.number === selectedLevel) startLevel(l.number);
+      else selectLevel(l.number);
     });
-    button.addEventListener('dblclick', () => startLevel(l.number));
-    item.append(button);
-    list.append(item);
+    carousel.append(card);
+  }
+  const cleared = LEVELS.filter((l) => records[l.number]).length;
+  $('select-progress').textContent = `${cleared} / ${LEVELS.length} completados`;
+  layoutCarousel();
+}
+
+function layoutCarousel() {
+  const records = localRecords.getAllRecords();
+  for (const card of $('carousel').children) {
+    const offset = Number(card.dataset.level) - selectedLevel;
+    const distance = Math.abs(offset);
+    card.style.setProperty('--offset', String(offset));
+    card.style.setProperty('--scale', String(distance === 0 ? 1 : Math.max(0.6, 0.82 - (distance - 1) * 0.1)));
+    card.style.setProperty('--fade', String(distance > 2 ? 0 : distance === 0 ? 1 : 0.55 - (distance - 1) * 0.25));
+    card.style.setProperty('--sat', distance === 0 ? '1' : '0.55');
+    card.style.zIndex = String(10 - distance);
+    card.style.pointerEvents = distance > 2 ? 'none' : '';
+    card.tabIndex = distance === 0 ? 0 : -1;
+    card.setAttribute('aria-current', String(distance === 0));
+  }
+  const current = LEVELS[selectedLevel - 1];
+  const unlocked = isUnlocked(selectedLevel, records);
+  const start = $('start-btn');
+  start.disabled = !unlocked;
+  start.textContent = unlocked ? `Jugar nivel ${selectedLevel}` : 'Bloqueado';
+  start.setAttribute('aria-label', unlocked ? `Jugar nivel ${selectedLevel}, ${current.difficulty}` : `Nivel ${selectedLevel} bloqueado`);
+  $('prev-btn').disabled = selectedLevel === 1;
+  $('next-level-btn').disabled = selectedLevel === LEVELS.length;
+}
+
+function selectLevel(number) {
+  const next = clamp(number, 1, LEVELS.length);
+  if (next === selectedLevel) return;
+  selectedLevel = next;
+  layoutCarousel();
+  previewSong();
+}
+
+function barLevels() {
+  const values = new Array(BARS);
+  const live = analyser && !audio.paused;
+  for (let i = 0; i < BARS; i++) {
+    const mirrored = i < BARS / 2 ? i : BARS - 1 - i;
+    if (live) {
+      const bin = 2 + Math.floor(Math.pow(mirrored / (BARS / 2), 1.6) * 180);
+      values[i] = freqData[bin] / 255;
+    } else {
+      values[i] = 0.18 + 0.12 * Math.sin(elapsed * 2.2 + mirrored * 0.45) + beatPulse * 0.35;
+    }
+  }
+  return values;
+}
+
+function drawVisualizer() {
+  const orb = $('play-btn').getBoundingClientRect();
+  if (!orb.width) return;
+  const cx = orb.left + orb.width / 2;
+  const cy = orb.top + orb.height / 2;
+  const inner = orb.width / 2 + 22;
+  const reach = Math.min(orb.width * 0.55, 140);
+  const values = barLevels();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(3, (TAU * inner) / BARS * 0.45);
+  for (let i = 0; i < BARS; i++) {
+    const angle = (i / BARS) * TAU - Math.PI / 2;
+    const length = 6 + values[i] * reach;
+    const hue = 185 + (i / BARS) * 110;
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum}%, ${0.35 + values[i] * 0.6})`;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+    ctx.lineTo(cx + Math.cos(angle) * (inner + length), cy + Math.sin(angle) * (inner + length));
+    ctx.stroke();
+  }
+  if (!reducedMotion.matches) {
+    for (const k of [0, 0.5]) {
+      const phase = ((elapsed * 0.35 + k) % 1);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = `hsla(200, 100%, ${palette.lum}%, ${(1 - phase) * 0.25})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, inner + reach + phase * Math.max(width, height) * 0.35, 0, TAU);
+      ctx.stroke();
+    }
   }
 }
 
@@ -407,7 +533,7 @@ function drawSphere(s) {
   const red = mode === 'red' || (mode === 'warning' && Math.floor(s.age * 12) % 2 === 0);
   const hue = red ? 350 : s.hue;
   const r = s.r * (0.6 + 0.4 * fadeIn) * (1 + beatPulse * 0.12);
-  ctx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
+  ctx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut)) * (s.ambient ? 0.55 : 1);
   const glow = ctx.createRadialGradient(s.x, s.y, r * 0.1, s.x, s.y, r * 1.7);
   glow.addColorStop(0, `hsla(${hue}, 95%, ${palette.lum}%, 0.85)`);
   glow.addColorStop(0.55, `hsla(${hue}, 95%, ${palette.lum}%, 0.3)`);
@@ -470,7 +596,7 @@ function drawEffects(dt) {
       continue;
     }
     p.y -= 48 * dt;
-    ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6);
+    ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.6);
     ctx.fillStyle = `hsl(${p.hue}, 100%, ${palette.lum}%)`;
     ctx.fillText(p.text, p.x, p.y);
   }
@@ -486,15 +612,16 @@ function render(dt) {
   }
   ctx.fillStyle = palette.bg;
   ctx.fillRect(-30, -30, width + 60, height + 60);
+  const hue = state === 'select' ? LEVELS[selectedLevel - 1].hue : 262;
   const cx = width / 2;
   const cy = height * 0.55;
   const reach = Math.max(width, height) * 0.75;
   const backdrop = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
-  backdrop.addColorStop(0, `hsla(262, 90%, ${palette.light ? 75 : 35}%, ${0.18 + beatPulse * 0.14})`);
-  backdrop.addColorStop(1, `hsla(262, 90%, ${palette.light ? 75 : 35}%, 0)`);
+  backdrop.addColorStop(0, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, ${0.2 + beatPulse * 0.14})`);
+  backdrop.addColorStop(1, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, 0)`);
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
-  if (beatPulse > 0 && !reducedMotion.matches) {
+  if (state === 'playing' && beatPulse > 0 && !reducedMotion.matches) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = `hsla(190, 100%, ${palette.lum}%, ${beatPulse * 0.18})`;
     ctx.beginPath();
@@ -502,6 +629,7 @@ function render(dt) {
     ctx.stroke();
   }
   for (const s of spheres) drawSphere(s);
+  if (state === 'title') drawVisualizer();
   drawEffects(dt);
   if (flash > 0) {
     flash = Math.max(0, flash - dt * 4);
@@ -515,8 +643,9 @@ function frame(now) {
   const dt = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
   if (state === 'playing') update(dt);
-  else if (state === 'menu') ambient(dt);
-  if (state === 'playing' || state === 'menu') beatPulse = Math.max(0, beatPulse - dt * 4);
+  else if (inMenu()) ambient(dt);
+  if (state === 'playing' || inMenu()) beatPulse = Math.max(0, beatPulse - dt * 4);
+  root.style.setProperty('--pulse', reducedMotion.matches ? '0' : beatPulse.toFixed(3));
   render(dt);
   requestAnimationFrame(frame);
 }
@@ -526,13 +655,42 @@ function toggleFullscreen() {
   request?.catch(() => {});
 }
 
-canvas.addEventListener('pointerdown', hit);
-$('play-btn').addEventListener('click', () => startLevel(selectedLevel));
-$('howto-btn').addEventListener('click', (event) => {
-  const panel = $('howto');
-  panel.hidden = !panel.hidden;
-  event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+function toggleHowto(open) {
+  $('howto').hidden = !open;
+  $('howto-btn').setAttribute('aria-expanded', String(open));
+  (open ? $('howto-close') : $('howto-btn')).focus();
+}
+
+let swipeStart = null;
+$('carousel').addEventListener('pointerdown', (event) => {
+  swipeStart = event.clientX;
 });
+$('carousel').addEventListener('pointerup', (event) => {
+  if (swipeStart === null) return;
+  const dx = event.clientX - swipeStart;
+  swipeStart = null;
+  if (Math.abs(dx) > 40) selectLevel(selectedLevel + (dx < 0 ? 1 : -1));
+});
+$('carousel').addEventListener('wheel', (event) => {
+  event.preventDefault();
+  const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  if (Math.abs(delta) < 4 || performance.now() < wheelLock) return;
+  wheelLock = performance.now() + 260;
+  selectLevel(selectedLevel + Math.sign(delta));
+}, { passive: false });
+
+canvas.addEventListener('pointerdown', hit);
+document.addEventListener('pointerdown', unlockAudio);
+$('play-btn').addEventListener('click', () => {
+  unlockAudio();
+  openSelect();
+});
+$('howto-btn').addEventListener('click', () => toggleHowto($('howto').hidden));
+$('howto-close').addEventListener('click', () => toggleHowto(false));
+$('back-btn').addEventListener('click', openTitle);
+$('prev-btn').addEventListener('click', () => selectLevel(selectedLevel - 1));
+$('next-level-btn').addEventListener('click', () => selectLevel(selectedLevel + 1));
+$('start-btn').addEventListener('click', () => startLevel(selectedLevel));
 $('pause-btn').addEventListener('click', pause);
 $('resume-btn').addEventListener('click', resume);
 $('restart-btn').addEventListener('click', () => startLevel(level.number));
@@ -540,7 +698,7 @@ $('retry-btn').addEventListener('click', () => startLevel(level.number));
 $('next-btn').addEventListener('click', () => startLevel(level.number + 1));
 $('fullscreen-btn').addEventListener('click', toggleFullscreen);
 $('fullscreen-btn').hidden = !document.fullscreenEnabled;
-document.querySelectorAll('[data-go-menu]').forEach((button) => button.addEventListener('click', goMenu));
+document.querySelectorAll('[data-go-menu]').forEach((button) => button.addEventListener('click', openSelect));
 document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.addEventListener('click', () => {
   settings.theme = settings.theme === 'light' ? 'dark' : 'light';
   saveSettings();
@@ -560,10 +718,28 @@ document.addEventListener('fullscreenchange', () => {
   $('fullscreen-btn').setAttribute('aria-label', document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa');
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause();
+  if (document.hidden) {
+    pause();
+    if (inMenu()) audio.pause();
+  } else if (inMenu() && audioUnlocked) {
+    playAudio();
+  }
 });
 window.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' && event.key.toLowerCase() !== 'p') return;
+  unlockAudio();
+  const key = event.key;
+  if (state === 'select') {
+    if (key === 'ArrowLeft') selectLevel(selectedLevel - 1);
+    else if (key === 'ArrowRight') selectLevel(selectedLevel + 1);
+    else if (key === 'Enter' && !(event.target instanceof HTMLButtonElement)) startLevel(selectedLevel);
+    else if (key === 'Escape') openTitle();
+    return;
+  }
+  if (state === 'title' && key === 'Escape' && !$('howto').hidden) {
+    toggleHowto(false);
+    return;
+  }
+  if (key !== 'Escape' && key.toLowerCase() !== 'p') return;
   if (state === 'playing' || state === 'countdown') pause();
   else if (state === 'pause') resume();
 });
@@ -573,6 +749,5 @@ applyTheme();
 resize();
 const records = localRecords.getAllRecords();
 selectedLevel = Math.max(...LEVELS.filter((l) => isUnlocked(l.number, records)).map((l) => l.number));
-renderLevels();
-show('menu');
+show('title');
 requestAnimationFrame(frame);

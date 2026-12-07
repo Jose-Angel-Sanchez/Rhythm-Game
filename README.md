@@ -12,13 +12,15 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - A hit right on the beat is **Perfect** (+2); any other hit is +1.
 - Spheres blink before turning red. Hitting a red sphere costs 1 point and breaks the combo.
 - Reach the level goal to unlock the next one. Stars depend on how fast you clear the level.
+- The title screen and level select preview each song with a live audio visualizer.
 - Best times, volume and theme are saved in the browser.
 
 | Control | Action |
 |---------|--------|
 | Click / tap | Hit a sphere |
 | `Esc` / `P` | Pause and resume |
-| Double-click a level | Start that level |
+| `←` `→`, swipe or wheel | Browse levels in the level select |
+| `Enter` or click the centered card | Start the selected level |
 
 ## Project structure
 
