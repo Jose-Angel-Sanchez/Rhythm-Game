@@ -9,7 +9,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 ## Gameplay
 
 - Each song is decoded and analyzed when it loads (onset envelope, tempo and beat phase) to generate a chart: notes land on the strong beats of the song, so new songs get charts automatically.
-- Every note shows an approach ring that closes exactly on its beat. Hits are graded Perfect, Great or Good; early or late taps are misses.
+- Notes appear on the beat and score up to 10 points based on reaction time; a timer ring drains from green to red until the note is lost.
 - Hold notes must stay pressed until their ring fills. Up to 4 simultaneous touches are supported.
 - Red notes with an ✕ are bombs: touching one costs a point and breaks the combo.
 - Combos raise a fever multiplier (×2 from 15, ×3 from 30) with hit sounds, milestones and particles.

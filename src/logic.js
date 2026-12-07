@@ -1,4 +1,4 @@
-export const GOALS = [110, 140, 350, 130, 260, 520, 380, 800, 390, 150, 240];
+export const GOALS = [300, 350, 900, 350, 700, 1400, 1000, 2150, 1050, 400, 650];
 const TIERS = [0, 1, 2, 3, 4, 5, 6, 7, 2, 3, 4];
 
 const DIFFICULTIES = ['Fácil', 'Normal', 'Difícil', 'Intenso', 'Experto', 'Experto+', 'Maestro', 'Leyenda', 'Piano I', 'Piano II', 'Piano III'];
@@ -12,7 +12,7 @@ export const LEVELS = GOALS.map((goal, index) => {
   difficulty: DIFFICULTIES[index],
   hue: HUES[index],
   song: `assets/music/music${index + 1}`,
-  approach: Math.max(0.6, 1.15 - i * 0.07),
+  life: Math.max(0.95, 1.6 - i * 0.09),
   subdivision: i < 2 ? 1 : 2,
   density: Math.min(0.85, 0.45 + i * 0.06),
   holdEvery: Math.max(5, 9 - i),
@@ -30,11 +30,11 @@ export function starsFor(accuracy) {
 export function playerLevel(total) {
   let level = 1;
   let floor = 0;
-  let need = 300;
+  let need = 1000;
   while (total >= floor + need) {
     floor += need;
     level += 1;
-    need = Math.round(300 * level ** 1.35);
+    need = Math.round(1000 * level ** 1.35);
   }
   return { level, current: total - floor, needed: need };
 }
@@ -57,17 +57,16 @@ export function nextStreak(lastDay, today, streak) {
   return gap === 1 ? streak + 1 : 1;
 }
 
-export const HIT_WINDOW = 0.16;
+export const MAX_POINTS = 10;
 
-export function judge(offset) {
-  const distance = Math.abs(offset);
-  if (distance <= 0.05) return 'perfect';
-  if (distance <= 0.1) return 'great';
-  return distance <= HIT_WINDOW ? 'good' : 'miss';
+export function judge(reaction, life) {
+  const fraction = reaction / life;
+  if (fraction <= 0.3) return 'perfect';
+  return fraction <= 0.6 ? 'great' : 'good';
 }
 
-export function pointsFor(grade) {
-  return grade === 'perfect' ? 2 : grade === 'miss' ? 0 : 1;
+export function pointsFor(reaction, life) {
+  return Math.max(1, Math.ceil(MAX_POINTS * (1 - Math.max(0, reaction) / life)));
 }
 
 export function multiplierFor(combo) {

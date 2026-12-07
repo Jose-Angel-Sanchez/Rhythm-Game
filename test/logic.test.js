@@ -6,7 +6,7 @@ test('levels keep the original goals and one song each', () => {
   assert.equal(LEVELS.length, 11);
   assert.ok(LEVELS.every((l) => l.goal >= 100));
   assert.equal(LEVELS[10].song, 'assets/music/music11');
-  assert.equal(LEVELS[8].approach, LEVELS[2].approach);
+  assert.equal(LEVELS[8].life, LEVELS[2].life);
 });
 
 test('stars follow accuracy', () => {
@@ -16,9 +16,9 @@ test('stars follow accuracy', () => {
 });
 
 test('player level grows without a cap', () => {
-  assert.deepEqual(playerLevel(0), { level: 1, current: 0, needed: 300 });
-  assert.equal(playerLevel(300).level, 2);
-  assert.ok(playerLevel(10_000_000).level > 100);
+  assert.deepEqual(playerLevel(0), { level: 1, current: 0, needed: 1000 });
+  assert.equal(playerLevel(1000).level, 2);
+  assert.ok(playerLevel(50_000_000).level > 100);
 });
 
 test('chests, daily rewards and streaks', () => {
@@ -32,12 +32,13 @@ test('chests, daily rewards and streaks', () => {
 });
 
 test('hits are graded by distance to the note time', () => {
-  assert.equal(judge(-0.03), 'perfect');
-  assert.equal(judge(0.08), 'great');
-  assert.equal(judge(-0.15), 'good');
-  assert.equal(judge(0.3), 'miss');
-  assert.equal(pointsFor('perfect'), 2);
-  assert.equal(pointsFor('good'), 1);
+  assert.equal(judge(0.2, 1), 'perfect');
+  assert.equal(judge(0.5, 1), 'great');
+  assert.equal(judge(0.9, 1), 'good');
+  assert.equal(pointsFor(0, 1), 10);
+  assert.equal(pointsFor(0.5, 1), 5);
+  assert.equal(pointsFor(0.99, 1), 1);
+  assert.ok(pointsFor(0.2, 1) > pointsFor(0.6, 1));
   assert.equal(multiplierFor(14), 1);
   assert.equal(multiplierFor(15), 2);
   assert.equal(multiplierFor(30), 3);

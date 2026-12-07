@@ -1,5 +1,5 @@
 import localRecords from './localRecords.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, DEFAULT_TEMPO, HIT_WINDOW, isUnlocked, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, DEFAULT_TEMPO, isUnlocked, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -397,7 +397,7 @@ function ambient(dt) {
 function update(dt) {
   elapsed += dt;
   const now = songTime();
-  while (noteIndex < chart.length && chart[noteIndex].time - level.approach <= now) spawnNote(chart[noteIndex++]);
+  while (noteIndex < chart.length && chart[noteIndex].time <= now) spawnNote(chart[noteIndex++]);
   const k = beatIndex(analysis.tempo, now);
   if (k !== lastBeatIndex) {
     lastBeatIndex = k;
@@ -413,10 +413,10 @@ function update(dt) {
       }
       if (now >= s.holdEnd) {
         removeSphere(s);
-        award(s, s.grade, 2, 'MANTENIDO');
+        award(s, s.grade, s.points + 3, 'MANTENIDO');
         if (state !== 'playing') return;
       }
-    } else if (now > s.time + (s.bomb ? 0.25 : HIT_WINDOW)) {
+    } else if (now > s.time + level.life) {
       removeSphere(s);
       if (!s.bomb) miss(s, 'FALLO');
     }
@@ -471,8 +471,7 @@ function hit(event) {
   activePointers.add(event.pointerId);
   const s = findSphere(event.clientX, event.clientY);
   if (!s) return;
-  const offset = songTime() - s.time;
-  if (offset < -0.35) return;
+  const reaction = songTime() - s.time;
   if (s.bomb) {
     removeSphere(s);
     score = Math.max(0, score - 1);
@@ -487,22 +486,19 @@ function hit(event) {
     updateHud();
     return;
   }
-  const grade = judge(offset);
-  if (grade === 'miss') {
-    removeSphere(s);
-    miss(s, offset < 0 ? 'ANTES' : 'TARDE');
-    return;
-  }
+  const grade = judge(reaction, level.life);
+  const points = pointsFor(reaction, level.life);
   if (s.hold) {
     s.heldBy = event.pointerId;
     s.grade = grade;
+    s.points = points;
     s.ticks = 0;
     rings.push({ x: s.x, y: s.y, r: s.r, life: 0.3, max: 0.3, hue: s.hue });
     tone(660, 0.08, 'triangle', 0.12);
     return;
   }
   removeSphere(s);
-  award(s, grade, 0, '');
+  award(s, grade, points, '');
 }
 
 function release(event) {
@@ -511,16 +507,16 @@ function release(event) {
   const s = spheres.find((sphere) => sphere.heldBy === event.pointerId);
   if (!s) return;
   removeSphere(s);
-  if (songTime() >= s.holdEnd - 0.15) award(s, s.grade, 2, 'MANTENIDO');
+  if (songTime() >= s.holdEnd - 0.15) award(s, s.grade, s.points + 3, 'MANTENIDO');
   else miss(s, 'SOLTASTE');
 }
 
-function award(s, grade, bonus, label) {
+function award(s, grade, base, label) {
   hits += 1;
   combo += 1;
   maxCombo = Math.max(maxCombo, combo);
   const multiplier = multiplierFor(combo);
-  const points = (pointsFor(grade) + bonus) * multiplier;
+  const points = base * multiplier;
   score += points;
   if (grade === 'perfect') perfects += 1;
   const strong = grade === 'perfect';
@@ -820,9 +816,9 @@ function drawAmbient(s) {
 }
 
 function drawNote(s, now) {
-  const until = s.time - now;
-  const appear = clamp((now - s.born) / 0.18, 0, 1);
-  const late = clamp(-until / HIT_WINDOW, 0, 1);
+  const remaining = clamp(1 - (now - s.time) / level.life, 0, 1);
+  const appear = clamp((now - s.born) / 0.12, 0, 1);
+  const late = 1 - remaining;
   const hue = s.hue;
   const r = s.r * (0.7 + 0.3 * appear) * (1 + beatPulse * 0.06);
   ctx.globalAlpha = appear * (s.heldBy === undefined ? 1 - late * 0.6 : 1);
@@ -839,12 +835,12 @@ function drawNote(s, now) {
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, TAU);
   ctx.stroke();
-  if (s.heldBy === undefined && until > -HIT_WINDOW) {
-    const approach = clamp(until / level.approach, 0, 1);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 18}%, ${0.35 + (1 - approach) * 0.65})`;
+  if (s.heldBy === undefined && !s.bomb) {
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = `hsl(${120 * remaining}, 95%, ${palette.lum + 10}%)`;
     ctx.beginPath();
-    ctx.arc(s.x, s.y, r * (1 + approach * 1.8), 0, TAU);
+    ctx.arc(s.x, s.y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
     ctx.stroke();
   }
   ctx.fillStyle = palette.text;
