@@ -1,39 +1,28 @@
-// localRecords.js
-// Utilidad para guardar y recuperar los mejores tiempos por nivel usando localStorage
-
 const RECORDS_KEY = 'rhythmGameBestTimes';
 
-function getRecords() {
-  const raw = localStorage.getItem(RECORDS_KEY);
-  if (!raw) return {};
+function getAllRecords() {
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(localStorage.getItem(RECORDS_KEY) ?? '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};
   }
 }
 
 function saveRecord(level, timeMs) {
-  const records = getRecords();
-  if (!records[level] || timeMs < records[level]) {
-    records[level] = timeMs;
+  const records = getAllRecords();
+  if (records[level] && timeMs >= records[level]) return false;
+  records[level] = timeMs;
+  try {
     localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
-    return true;
+  } catch {
+    return false;
   }
-  return false; 
+  return true;
 }
 
 function getRecord(level) {
-  const records = getRecords();
-  return records[level] || null;
+  return getAllRecords()[level] ?? null;
 }
 
-function getAllRecords() {
-  return getRecords();
-}
-
-export default {
-  saveRecord,
-  getRecord,
-  getAllRecords
-};
+export default { saveRecord, getRecord, getAllRecords };
