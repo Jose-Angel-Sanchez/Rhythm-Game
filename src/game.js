@@ -1,5 +1,5 @@
 import localRecords from './localRecords.js';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, beatIndex, distanceToBeat, DEFAULT_TEMPO, isUnlocked, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, analyzeTempo, onsetEnvelope, beatIndex, buildChart, DEFAULT_TEMPO, HIT_WINDOW, isUnlocked, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -9,22 +9,26 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
 const TAU = Math.PI * 2;
 const HUD_SPACE = 92;
-const WARNING_TIME = 0.45;
-const HAZARD_TIME = 1.2;
 const BARS = 72;
+const MAX_POINTERS = 4;
+const END_DURATION = 2.2;
 const SETTINGS_KEY = 'rhythmGameSettings';
+const GRADE_LABELS = { perfect: 'PERFECTO', great: 'GENIAL', good: 'BIEN' };
 const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"/></svg>';
 
 const settings = loadSettings();
 const audio = new Audio();
-audio.loop = true;
 audio.preload = 'auto';
 audio.volume = settings.volume;
 const songFormat = audio.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+const analysisCache = new Map();
+const tempoBySong = new Map();
+const activePointers = new Set();
 
 let audioContext = null;
 let analyser = null;
 let freqData = null;
+let sfxContext = null;
 let audioUnlocked = false;
 let palette = null;
 let width = 0;
@@ -32,20 +36,27 @@ let height = 0;
 let state = 'title';
 let level = LEVELS[0];
 let selectedLevel = 1;
+let currentSong = '';
+let analysis = null;
+let chart = [];
+let noteIndex = 0;
+let clockBase = 0;
 let spheres = [];
 let particles = [];
 let popups = [];
+let rings = [];
+let banners = [];
 let score = 0;
 let combo = 0;
 let maxCombo = 0;
 let perfects = 0;
 let elapsed = 0;
 let lastBeatIndex = null;
-let currentSong = '';
-const tempoCache = new Map();
 let beatPulse = 0;
 let shake = 0;
 let flash = 0;
+let flashHue = 350;
+let endTime = 0;
 let countdownTimer = null;
 let previewTimer = null;
 let wheelLock = 0;
@@ -83,6 +94,7 @@ function applyTheme() {
     light,
     bg: getComputedStyle(document.body).getPropertyValue('--bg').trim(),
     lum: light ? 46 : 62,
+    text: light ? '#15122a' : '#ffffff',
   };
 }
 
@@ -98,14 +110,14 @@ function resize() {
   canvas.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const s of spheres) {
-    s.x = clamp(s.x, s.r, Math.max(s.r, width - s.r));
-    s.y = clamp(s.y, topBound() + s.r, Math.max(topBound() + s.r, height - s.r));
+    if (s.nx === undefined) continue;
+    Object.assign(s, notePosition(s.nx, s.ny, s.r));
   }
 }
 
 function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
-  $('hud').hidden = !['playing', 'countdown', 'pause'].includes(name);
+  $('hud').hidden = !['playing', 'countdown', 'pause', 'ending'].includes(name);
   state = name;
   screens[name]?.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
 }
@@ -131,22 +143,55 @@ function ensureAudioGraph() {
   }
 }
 
-function loadTempo(src) {
-  if (tempoCache.has(src) || !location.protocol.startsWith('http') || !window.OfflineAudioContext) return;
-  tempoCache.set(src, null);
-  fetch(src)
-    .then((response) => response.arrayBuffer())
-    .then((data) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data))
-    .then((buffer) => {
-      const hop = 512;
-      const samples = buffer.getChannelData(0).subarray(0, Math.min(buffer.length, buffer.sampleRate * 90));
-      tempoCache.set(src, analyzeTempo(onsetEnvelope(samples, buffer.sampleRate, hop), hop / buffer.sampleRate));
-    })
-    .catch(() => tempoCache.set(src, DEFAULT_TEMPO));
+function sfx() {
+  if (!sfxContext) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    sfxContext = new AudioCtx();
+  }
+  if (sfxContext.state === 'suspended') sfxContext.resume().catch(() => {});
+  return sfxContext;
 }
 
-const currentTempo = () => tempoCache.get(currentSong) || DEFAULT_TEMPO;
-const songTime = () => (!audio.paused && audio.readyState > 1 ? audio.currentTime : elapsed);
+function tone(frequency, duration, type = 'sine', gain = 0.16, delay = 0) {
+  const c = sfx();
+  if (!c || settings.volume === 0) return;
+  const start = c.currentTime + delay;
+  const oscillator = c.createOscillator();
+  const envelope = c.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  envelope.gain.setValueAtTime(gain * settings.volume, start);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(envelope).connect(c.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration);
+}
+
+function analyzeSong(src) {
+  if (!analysisCache.has(src)) {
+    const job = (async () => {
+      if (!location.protocol.startsWith('http') || !window.OfflineAudioContext) return null;
+      const data = await (await fetch(src)).arrayBuffer();
+      const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data);
+      const hop = 512;
+      const hopSeconds = hop / buffer.sampleRate;
+      const envelope = onsetEnvelope(buffer.getChannelData(0), buffer.sampleRate, hop);
+      const tempo = analyzeTempo(envelope.subarray(0, Math.round(90 / hopSeconds)), hopSeconds);
+      tempoBySong.set(src, tempo);
+      return { envelope, hopSeconds, tempo, duration: buffer.duration };
+    })().catch(() => null);
+    analysisCache.set(src, job);
+  }
+  return analysisCache.get(src);
+}
+
+function fallbackAnalysis() {
+  const hopSeconds = 0.01;
+  return { envelope: new Float32Array(18000).fill(1), hopSeconds, tempo: DEFAULT_TEMPO, duration: 180 };
+}
+
+const songTime = () => (!audio.paused && audio.readyState > 1 ? audio.currentTime : elapsed - clockBase);
 
 function playAudio() {
   audio.play().catch(() => {});
@@ -155,11 +200,11 @@ function playAudio() {
 function loadSong(number) {
   const src = `${LEVELS[number - 1].song}.${songFormat}`;
   currentSong = src;
-  loadTempo(src);
   if (!audio.src.endsWith(src)) audio.src = src;
 }
 
 function unlockAudio() {
+  sfx();
   if (audioUnlocked) return;
   audioUnlocked = true;
   ensureAudioGraph();
@@ -172,6 +217,9 @@ function previewSong() {
   if (!audioUnlocked) return;
   previewTimer = setTimeout(() => {
     loadSong(selectedLevel);
+    analyzeSong(currentSong);
+    audio.loop = true;
+    audio.volume = settings.volume;
     playAudio();
   }, 220);
 }
@@ -198,39 +246,61 @@ function startLevel(number) {
   spheres = [];
   particles = [];
   popups = [];
+  rings = [];
+  banners = [];
   score = 0;
   combo = 0;
   maxCombo = 0;
   perfects = 0;
   elapsed = 0;
+  clockBase = 0;
+  noteIndex = 0;
+  chart = [];
   lastBeatIndex = null;
   beatPulse = 0;
+  activePointers.clear();
   audio.pause();
   loadSong(number);
+  audio.loop = false;
   audio.currentTime = 0;
+  audio.volume = settings.volume;
   audioUnlocked = true;
   ensureAudioGraph();
+  sfx();
   updateHud();
-  runCountdown();
+  const ready = analyzeSong(currentSong).then((result) => {
+    analysis = result || fallbackAnalysis();
+    chart = buildChart(analysis.envelope, analysis.hopSeconds, analysis.tempo, { ...level, seed: level.number * 97 }, analysis.duration);
+  });
+  runCountdown(ready);
 }
 
-function runCountdown() {
+function runCountdown(ready = Promise.resolve()) {
   clearTimeout(countdownTimer);
   show('countdown');
   const text = $('countdown-text');
-  const steps = ['3', '2', '1', '¡Ya!'];
+  const steps = ['3', '2', '1'];
   let index = 0;
   const tick = () => {
     if (index === steps.length) {
-      show('playing');
-      playAudio();
+      text.textContent = '…';
+      ready.then(() => {
+        if (state !== 'countdown') return;
+        text.textContent = '¡Ya!';
+        countdownTimer = setTimeout(() => {
+          if (state !== 'countdown') return;
+          show('playing');
+          playAudio();
+        }, 350);
+      });
       return;
     }
     text.textContent = steps[index++];
     text.style.animation = 'none';
     void text.offsetWidth;
     text.style.animation = '';
-    countdownTimer = setTimeout(tick, index === steps.length ? 450 : 650);
+    tone(index === steps.length ? 880 : 440, 0.12, 'triangle', 0.12);
+    countdownTimer = setTimeout(tick, 600);
   };
   tick();
 }
@@ -239,6 +309,7 @@ function pause() {
   if (state !== 'playing' && state !== 'countdown') return;
   clearTimeout(countdownTimer);
   audio.pause();
+  activePointers.clear();
   for (const s of spheres) s.heldBy = undefined;
   $('pause-level').textContent = `Nivel ${level.number} · ${level.difficulty}`;
   show('pause');
@@ -250,177 +321,248 @@ function resume() {
   runCountdown();
 }
 
-function createSphere(ambient = false) {
-  const small = Math.min(width, height) < 600;
-  const r = (small ? 24 : 32) * (0.85 + Math.random() * 0.3);
-  const angle = Math.random() * TAU;
-  const speed = (36 + Math.random() * 34) * (ambient ? 0.6 : level.speed);
-  const top = topBound();
-  const hazard = !ambient && Math.random() < level.hazardChance;
-  const hold = !ambient && !hazard && Math.random() < level.holdChance ? 0.7 + Math.random() * 0.6 : 0;
-  const life = ambient ? 8 + Math.random() * 6 : level.lifetime + hold;
+function notePosition(nx, ny, r) {
+  const left = r + 24;
+  const top = HUD_SPACE + r + 16;
   return {
-    x: r + Math.random() * Math.max(1, width - 2 * r),
-    y: top + r + Math.random() * Math.max(1, height - top - 2 * r),
-    r,
-    vx: hold ? 0 : Math.cos(angle) * speed,
-    vy: hold ? 0 : Math.sin(angle) * speed,
-    hold,
-    progress: 0,
-    heldBy: undefined,
-    hue: 185 + Math.random() * 100,
-    age: 0,
-    life,
-    ambient,
-    hazardAt: hazard ? 0.6 + Math.random() * Math.max(0.2, life - 1.6) : Infinity,
+    x: left + nx * Math.max(1, width - left * 2),
+    y: top + ny * Math.max(1, height - top - r - 28),
   };
 }
 
-function modeOf(s) {
-  if (s.age >= s.hazardAt && s.age < s.hazardAt + HAZARD_TIME) return 'red';
-  if (s.age >= s.hazardAt - WARNING_TIME && s.age < s.hazardAt) return 'warning';
-  return 'normal';
+function spawnNote(note) {
+  const small = Math.min(width, height) < 600;
+  const r = small ? 28 : 36;
+  spheres.push({
+    ...note,
+    nx: note.x,
+    ny: note.y,
+    ...notePosition(note.x, note.y, r),
+    r,
+    hue: note.bomb ? 350 : level.hue + (Math.random() - 0.5) * 70,
+    born: songTime(),
+    heldBy: undefined,
+    progress: 0,
+  });
 }
 
-function moveSpheres(dt) {
-  const top = topBound();
-  for (const s of spheres) {
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
-    if (s.x < s.r || s.x > width - s.r) {
-      s.vx *= -1;
-      s.x = clamp(s.x, s.r, Math.max(s.r, width - s.r));
-    }
-    if (s.y < top + s.r || s.y > height - s.r) {
-      s.vy *= -1;
-      s.y = clamp(s.y, top + s.r, Math.max(top + s.r, height - s.r));
-    }
+function createAmbientSphere() {
+  const r = 26 + Math.random() * 14;
+  const angle = Math.random() * TAU;
+  const speed = 20 + Math.random() * 25;
+  return {
+    x: r + Math.random() * Math.max(1, width - 2 * r),
+    y: r + Math.random() * Math.max(1, height - 2 * r),
+    r,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    hue: 185 + Math.random() * 100,
+    age: 0,
+    life: 8 + Math.random() * 6,
+    ambient: true,
+  };
+}
+
+function ambient(dt) {
+  elapsed += dt;
+  const tempo = tempoBySong.get(currentSong);
+  const k = audio.paused || !tempo ? Math.floor(elapsed / 0.65) : beatIndex(tempo, audio.currentTime);
+  if (k !== lastBeatIndex) {
+    lastBeatIndex = k;
+    beatPulse = 1;
   }
-}
-
-function ageSpheres(dt, scoring) {
+  if (spheres.length < 7 && Math.random() < dt * 1.2) spheres.push(createAmbientSphere());
   for (let i = spheres.length - 1; i >= 0; i--) {
     const s = spheres[i];
-    if (s.heldBy !== undefined) continue;
+    if (!s.ambient) {
+      spheres.splice(i, 1);
+      continue;
+    }
     s.age += dt;
-    if (s.age < s.life) continue;
-    spheres.splice(i, 1);
-    if (scoring && modeOf(s) === 'normal') combo = 0;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    if (s.x < s.r || s.x > width - s.r) s.vx *= -1;
+    if (s.y < s.r || s.y > height - s.r) s.vy *= -1;
+    if (s.age >= s.life) spheres.splice(i, 1);
   }
 }
 
 function update(dt) {
   elapsed += dt;
-  const k = beatIndex(currentTempo(), songTime());
+  const now = songTime();
+  while (noteIndex < chart.length && chart[noteIndex].time - level.approach <= now) spawnNote(chart[noteIndex++]);
+  const k = beatIndex(analysis.tempo, now);
   if (k !== lastBeatIndex) {
     lastBeatIndex = k;
     beatPulse = 1;
-    if (k % level.beatsPerSpawn === 0) {
-      for (let i = 0; i < level.perBeat && spheres.length < level.maxSpheres; i++) spheres.push(createSphere());
-    }
   }
   for (const s of [...spheres]) {
-    if (s.heldBy === undefined) continue;
-    s.progress = Math.min(1, s.progress + dt / s.hold);
-    if (s.progress >= 1) {
-      spheres.splice(spheres.indexOf(s), 1);
-      award(s, s.grade, 1, 'Mantenido');
-      if (state !== 'playing') return;
+    if (s.heldBy !== undefined) {
+      s.progress = clamp((now - s.time) / (s.holdEnd - s.time), 0, 1);
+      if (Math.floor(s.progress * 8) > (s.ticks || 0)) {
+        s.ticks = Math.floor(s.progress * 8);
+        tone(520 + s.ticks * 60, 0.05, 'sine', 0.06);
+        particles.push({ x: s.x, y: s.y - s.r, vx: (Math.random() - 0.5) * 80, vy: -120, life: 0.4, max: 0.4, hue: s.hue });
+      }
+      if (now >= s.holdEnd) {
+        removeSphere(s);
+        award(s, s.grade, 2, 'MANTENIDO');
+        if (state !== 'playing') return;
+      }
+    } else if (now > s.time + (s.bomb ? 0.25 : HIT_WINDOW)) {
+      removeSphere(s);
+      if (!s.bomb) miss(s, 'FALLO');
     }
   }
-  moveSpheres(dt);
-  ageSpheres(dt, true);
+  if (noteIndex >= chart.length && spheres.length === 0 && chart.length && now > chart[chart.length - 1].time + 1.5) {
+    noteIndex = 0;
+    clockBase = elapsed;
+    audio.currentTime = 0;
+    playAudio();
+    banner('OTRA VUELTA', level.hue, 0.9);
+  }
   updateHud();
 }
 
-function ambient(dt) {
-  elapsed += dt;
-  const k = audio.paused ? Math.floor(elapsed / 0.65) : beatIndex(currentTempo(), songTime());
-  if (k !== lastBeatIndex) {
-    lastBeatIndex = k;
-    beatPulse = 1;
-  }
-  if (spheres.length < 7 && Math.random() < dt * 1.2) spheres.push(createSphere(true));
-  moveSpheres(dt);
-  ageSpheres(dt, false);
+function removeSphere(s) {
+  const index = spheres.indexOf(s);
+  if (index !== -1) spheres.splice(index, 1);
 }
 
 function findSphere(x, y) {
-  let found = -1;
-  let best = Infinity;
-  spheres.forEach((s, index) => {
-    if (s.heldBy !== undefined) return;
-    const distance = Math.hypot(x - s.x, y - s.y);
-    if (distance < Math.max(s.r * 1.35, 28) && distance < best) {
-      best = distance;
-      found = index;
-    }
-  });
+  let found = null;
+  for (const s of spheres) {
+    if (s.ambient || s.heldBy !== undefined) continue;
+    if (Math.hypot(x - s.x, y - s.y) > Math.max(s.r * 1.3, 32)) continue;
+    if (!found || s.time < found.time) found = s;
+  }
   return found;
 }
 
-function burst(s, hue) {
-  const count = reducedMotion.matches ? 4 : 14;
-  for (let i = 0; i < count; i++) {
-    const angle = (i / count) * TAU + Math.random() * 0.4;
-    const speed = 120 + Math.random() * 180;
-    particles.push({ x: s.x, y: s.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 0.55, max: 0.55, hue });
+function burst(s, hue, count = 14, speedScale = 1) {
+  const total = reducedMotion.matches ? Math.ceil(count / 3) : count;
+  for (let i = 0; i < total; i++) {
+    const angle = (i / total) * TAU + Math.random() * 0.4;
+    const speed = (120 + Math.random() * 200) * speedScale;
+    particles.push({ x: s.x, y: s.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 0.6, max: 0.6, hue });
   }
+  rings.push({ x: s.x, y: s.y, r: s.r, life: 0.4, max: 0.4, hue });
 }
 
-function popup(x, y, text, hue) {
-  popups.push({ x, y, text, hue, life: 0.8, max: 0.8 });
+function popup(x, y, text, hue, size = 18) {
+  popups.push({ x, y, text, hue, size, life: 0.8, max: 0.8 });
+}
+
+function banner(text, hue, duration = 1.1) {
+  banners.push({ text, hue, life: duration, max: duration });
 }
 
 function hit(event) {
   if (state !== 'playing') return;
   event.preventDefault();
-  const index = findSphere(event.clientX, event.clientY);
-  if (index === -1) return;
-  const [s] = spheres.splice(index, 1);
-  if (modeOf(s) === 'red') {
+  if (!activePointers.has(event.pointerId) && activePointers.size >= MAX_POINTERS) return;
+  activePointers.add(event.pointerId);
+  const s = findSphere(event.clientX, event.clientY);
+  if (!s) return;
+  const offset = songTime() - s.time;
+  if (offset < -0.35) return;
+  if (s.bomb) {
+    removeSphere(s);
     score = Math.max(0, score - 1);
     combo = 0;
     flash = 1;
-    shake = reducedMotion.matches ? 0 : 0.3;
-    burst(s, 350);
-    popup(s.x, s.y - s.r, '-1', 350);
+    flashHue = 350;
+    shake = reducedMotion.matches ? 0 : 0.35;
+    burst(s, 350, 20);
+    popup(s.x, s.y - s.r, 'BOMBA -1', 350, 20);
+    tone(70, 0.35, 'square', 0.14);
     updateHud();
     return;
   }
-  const grade = judge(distanceToBeat(currentTempo(), songTime()));
+  const grade = judge(offset);
+  if (grade === 'miss') {
+    removeSphere(s);
+    miss(s, offset < 0 ? 'ANTES' : 'TARDE');
+    return;
+  }
   if (s.hold) {
     s.heldBy = event.pointerId;
     s.grade = grade;
-    spheres.push(s);
+    s.ticks = 0;
+    rings.push({ x: s.x, y: s.y, r: s.r, life: 0.3, max: 0.3, hue: s.hue });
+    tone(660, 0.08, 'triangle', 0.12);
     return;
   }
+  removeSphere(s);
   award(s, grade, 0, '');
 }
 
-function award(s, grade, bonus, label) {
-  const points = pointsFor(grade) + bonus;
-  score += points;
-  combo += 1;
-  maxCombo = Math.max(maxCombo, combo);
-  if (grade === 'perfect') perfects += 1;
-  burst(s, s.hue);
-  popup(s.x, s.y - s.r, `${label || (grade === 'perfect' ? 'Perfecto' : '')} +${points}`.trim(), s.hue);
-  updateHud();
-  if (score >= level.goal) completeLevel();
+function release(event) {
+  activePointers.delete(event.pointerId);
+  if (state !== 'playing') return;
+  const s = spheres.find((sphere) => sphere.heldBy === event.pointerId);
+  if (!s) return;
+  removeSphere(s);
+  if (songTime() >= s.holdEnd - 0.15) award(s, s.grade, 2, 'MANTENIDO');
+  else miss(s, 'SOLTASTE');
 }
 
-function release(event) {
-  const s = spheres.find((sphere) => sphere.heldBy === event.pointerId);
-  if (!s || state !== 'playing') return;
-  spheres.splice(spheres.indexOf(s), 1);
-  combo = 0;
-  popup(s.x, s.y - s.r, 'Soltaste', 0);
+function award(s, grade, bonus, label) {
+  combo += 1;
+  maxCombo = Math.max(maxCombo, combo);
+  const multiplier = multiplierFor(combo);
+  const points = (pointsFor(grade) + bonus) * multiplier;
+  score += points;
+  if (grade === 'perfect') perfects += 1;
+  const strong = grade === 'perfect';
+  burst(s, s.hue, strong ? 22 : 12, strong ? 1.25 : 1);
+  popup(s.x, s.y - s.r - 6, `${label || GRADE_LABELS[grade]} +${points}`, strong ? 50 : s.hue, strong ? 22 : 18);
+  const step = combo % 12;
+  tone(523.25 * 2 ** (step / 12), 0.1, 'triangle', 0.13);
+  if (strong) tone(1046.5 * 2 ** (step / 12), 0.12, 'sine', 0.07);
+  if (combo % 10 === 0) {
+    banner(`COMBO ${combo}`, level.hue);
+    flash = 0.6;
+    flashHue = level.hue;
+    [0, 0.08, 0.16].forEach((delay, i) => tone(659.25 * 2 ** ([0, 4, 7][i] / 12), 0.25, 'triangle', 0.1, delay));
+  }
+  if (multiplier > multiplierFor(combo - 1)) banner(`FIEBRE ×${multiplier}`, 50, 1.4);
   updateHud();
+  if (score >= level.goal) endLevel();
+}
+
+function miss(s, label) {
+  if (combo >= 10) banner('COMBO PERDIDO', 0, 0.8);
+  combo = 0;
+  popup(s.x, s.y - s.r, label, 0, 16);
+  tone(130, 0.14, 'sawtooth', 0.05);
+  updateHud();
+}
+
+function endLevel() {
+  state = 'ending';
+  endTime = 0;
+  activePointers.clear();
+  for (const s of spheres) burst(s, s.hue, 10, 0.8);
+  spheres = [];
+  banner('¡NIVEL COMPLETADO!', level.hue, END_DURATION);
+  [0, 0.12, 0.24, 0.4].forEach((delay, i) => tone(523.25 * 2 ** ([0, 4, 7, 12][i] / 12), 0.4, 'triangle', 0.12, delay));
+}
+
+function updateEnding(dt) {
+  endTime += dt;
+  audio.volume = settings.volume * clamp(1 - endTime / 1.4, 0, 1);
+  if (Math.random() < dt * 8 && endTime < 1.4) {
+    burst({ x: width * (0.15 + Math.random() * 0.7), y: height * (0.2 + Math.random() * 0.5), r: 20 }, level.hue + (Math.random() - 0.5) * 120, 18, 1.2);
+  }
+  if (endTime >= END_DURATION) {
+    audio.pause();
+    audio.volume = settings.volume;
+    completeLevel();
+  }
 }
 
 function completeLevel() {
-  audio.pause();
   const timeMs = Math.round(elapsed * 1000);
   const previous = localRecords.getRecord(level.number);
   const isRecord = localRecords.saveRecord(level.number, timeMs);
@@ -441,18 +583,23 @@ function completeLevel() {
   $('retry-btn').toggleAttribute('data-autofocus', last);
   $('next-btn').toggleAttribute('data-autofocus', !last);
   selectedLevel = last ? level.number : level.number + 1;
+  const panel = screens.results.querySelector('.panel');
+  panel.classList.add('arming');
+  setTimeout(() => panel.classList.remove('arming'), 900);
   show('results');
 }
 
 function updateHud() {
   const pct = Math.min(100, Math.round((score / level.goal) * 100));
+  const multiplier = multiplierFor(combo);
   $('hud-level').textContent = `${level.number} / ${LEVELS.length}`;
   $('hud-score').textContent = String(score);
   $('hud-goal').textContent = String(level.goal);
   $('hud-fill').style.width = `${pct}%`;
   $('hud-bar').setAttribute('aria-valuenow', String(pct));
-  $('hud-combo').textContent = `x${combo}`;
+  $('hud-combo').textContent = multiplier > 1 ? `${combo} ×${multiplier}` : String(combo);
   $('hud-combo').classList.toggle('hot', combo >= 5);
+  $('hud').classList.toggle('fever', multiplier > 1);
   $('hud-time').textContent = formatTime(elapsed * 1000);
 }
 
@@ -574,66 +721,94 @@ function drawVisualizer() {
   }
 }
 
-function drawSphere(s) {
-  const mode = modeOf(s);
-  const fadeIn = Math.min(1, s.age / 0.25);
-  const fadeOut = Math.min(1, (s.life - s.age) / 0.6);
-  const red = mode === 'red' || (mode === 'warning' && Math.floor(s.age * 12) % 2 === 0);
-  const hue = red ? 350 : s.hue;
-  const r = s.r * (0.6 + 0.4 * fadeIn) * (1 + beatPulse * 0.12);
-  ctx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut)) * (s.ambient ? 0.55 : 1);
+
+function drawAmbient(s) {
+  const fade = Math.min(1, s.age / 0.5, (s.life - s.age) / 0.6);
+  ctx.globalAlpha = Math.max(0, fade) * 0.5;
+  const glow = ctx.createRadialGradient(s.x, s.y, s.r * 0.1, s.x, s.y, s.r * 1.6);
+  glow.addColorStop(0, `hsla(${s.hue}, 95%, ${palette.lum}%, 0.8)`);
+  glow.addColorStop(1, `hsla(${s.hue}, 95%, ${palette.lum}%, 0)`);
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, s.r * 1.6, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawNote(s, now) {
+  const until = s.time - now;
+  const appear = clamp((now - s.born) / 0.18, 0, 1);
+  const late = clamp(-until / HIT_WINDOW, 0, 1);
+  const hue = s.hue;
+  const r = s.r * (0.7 + 0.3 * appear) * (1 + beatPulse * 0.06);
+  ctx.globalAlpha = appear * (s.heldBy === undefined ? 1 - late * 0.6 : 1);
   const glow = ctx.createRadialGradient(s.x, s.y, r * 0.1, s.x, s.y, r * 1.7);
-  glow.addColorStop(0, `hsla(${hue}, 95%, ${palette.lum}%, 0.85)`);
-  glow.addColorStop(0.55, `hsla(${hue}, 95%, ${palette.lum}%, 0.3)`);
+  glow.addColorStop(0, `hsla(${hue}, 95%, ${palette.lum}%, 0.9)`);
+  glow.addColorStop(0.55, `hsla(${hue}, 95%, ${palette.lum}%, 0.32)`);
   glow.addColorStop(1, `hsla(${hue}, 95%, ${palette.lum}%, 0)`);
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(s.x, s.y, r * 1.7, 0, TAU);
   ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 8}%, 0.95)`;
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 12}%, 1)`;
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, TAU);
   ctx.stroke();
-  if (s.hold) {
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 14}%, 0.35)`;
+  if (s.heldBy === undefined && until > -HIT_WINDOW) {
+    const approach = clamp(until / level.approach, 0, 1);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 18}%, ${0.35 + (1 - approach) * 0.65})`;
     ctx.beginPath();
-    ctx.arc(s.x, s.y, r + 13, 0, TAU);
-    ctx.stroke();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 18}%, 0.95)`;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, r + 13, -Math.PI / 2, -Math.PI / 2 + TAU * s.progress);
-    ctx.stroke();
-    ctx.fillStyle = palette.light ? '#15122a' : '#ffffff';
-    ctx.font = '800 10px Inter, "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(s.heldBy === undefined ? 'MANTÉN' : `${Math.round(s.progress * 100)}%`, s.x, s.y);
-  }
-  if (!s.ambient && s.heldBy === undefined) {
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 14}%, 0.45)`;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - s.age / s.life));
+    ctx.arc(s.x, s.y, r * (1 + approach * 1.8), 0, TAU);
     ctx.stroke();
   }
-  if (mode === 'red') {
-    const k = r * 0.35;
-    ctx.lineWidth = 4;
+  ctx.fillStyle = palette.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (s.bomb) {
+    const k = r * 0.38;
+    ctx.lineWidth = 5;
     ctx.lineCap = 'round';
+    ctx.strokeStyle = palette.text;
     ctx.beginPath();
     ctx.moveTo(s.x - k, s.y - k);
     ctx.lineTo(s.x + k, s.y + k);
     ctx.moveTo(s.x + k, s.y - k);
     ctx.lineTo(s.x - k, s.y + k);
     ctx.stroke();
+  } else if (s.hold) {
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 20}%, 0.25)`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r + 12, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 22}%, 1)`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r + 12, -Math.PI / 2, -Math.PI / 2 + TAU * s.progress);
+    ctx.stroke();
+    ctx.font = '900 11px Inter, "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(s.heldBy === undefined ? 'MANTÉN' : `${Math.round(s.progress * 100)}%`, s.x, s.y);
   }
   ctx.globalAlpha = 1;
 }
 
 function drawEffects(dt) {
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const ring = rings[i];
+    ring.life -= dt;
+    if (ring.life <= 0) {
+      rings.splice(i, 1);
+      continue;
+    }
+    const t = 1 - ring.life / ring.max;
+    ctx.globalAlpha = 1 - t;
+    ctx.lineWidth = 4 * (1 - t) + 1;
+    ctx.strokeStyle = `hsl(${ring.hue}, 100%, ${palette.lum + 15}%)`;
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y, ring.r * (1 + t * 1.4), 0, TAU);
+    ctx.stroke();
+  }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt;
@@ -643,16 +818,16 @@ function drawEffects(dt) {
     }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    p.vx *= 0.92;
-    p.vy *= 0.92;
+    p.vx *= 0.93;
+    p.vy = p.vy * 0.93 + 220 * dt;
     ctx.globalAlpha = p.life / p.max;
-    ctx.fillStyle = `hsl(${p.hue}, 100%, ${palette.lum + 10}%)`;
+    ctx.fillStyle = `hsl(${p.hue}, 100%, ${palette.lum + 12}%)`;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 3, 0, TAU);
+    ctx.arc(p.x, p.y, 3.2, 0, TAU);
     ctx.fill();
   }
-  ctx.font = '800 18px Inter, "Segoe UI", system-ui, sans-serif';
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for (let i = popups.length - 1; i >= 0; i--) {
     const p = popups[i];
     p.life -= dt;
@@ -660,10 +835,29 @@ function drawEffects(dt) {
       popups.splice(i, 1);
       continue;
     }
-    p.y -= 48 * dt;
-    ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.6);
-    ctx.fillStyle = `hsl(${p.hue}, 100%, ${palette.lum}%)`;
+    const t = 1 - p.life / p.max;
+    p.y -= 50 * dt;
+    ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.8);
+    ctx.font = `900 ${Math.round(p.size * (t < 0.15 ? 0.6 + t * 2.7 : 1))}px Inter, "Segoe UI", system-ui, sans-serif`;
+    ctx.fillStyle = p.hue === 0 ? (palette.light ? '#5f5b78' : '#9b97b8') : `hsl(${p.hue}, 100%, ${palette.lum + 8}%)`;
     ctx.fillText(p.text, p.x, p.y);
+  }
+  for (let i = banners.length - 1; i >= 0; i--) {
+    const b = banners[i];
+    b.life -= dt;
+    if (b.life <= 0) {
+      banners.splice(i, 1);
+      continue;
+    }
+    const t = 1 - b.life / b.max;
+    const scale = t < 0.2 ? 0.5 + (t / 0.2) * 0.6 : 1.1 - Math.min(0.1, (t - 0.2) * 0.5);
+    ctx.globalAlpha = Math.min(1, (b.life / b.max) * 3);
+    ctx.font = `900 italic ${Math.round(Math.min(width * 0.09, 64) * scale)}px Inter, "Segoe UI", system-ui, sans-serif`;
+    ctx.fillStyle = b.hue === 0 ? (palette.light ? '#5f5b78' : '#9b97b8') : `hsl(${b.hue}, 100%, ${palette.lum + 10}%)`;
+    ctx.shadowColor = `hsla(${b.hue}, 100%, 60%, 0.8)`;
+    ctx.shadowBlur = 24;
+    ctx.fillText(b.text, width / 2, height * 0.42 + i * 4);
+    ctx.shadowBlur = 0;
   }
   ctx.globalAlpha = 1;
 }
@@ -677,39 +871,52 @@ function render(dt) {
   }
   ctx.fillStyle = palette.bg;
   ctx.fillRect(-30, -30, width + 60, height + 60);
-  const hue = state === 'select' ? LEVELS[selectedLevel - 1].hue : 262;
+  const fever = (state === 'playing' || state === 'ending') && multiplierFor(combo) > 1;
+  const hue = state === 'select' || !inMenu() ? (fever ? (elapsed * 60) % 360 : (inMenu() ? LEVELS[selectedLevel - 1].hue : level.hue)) : 262;
   const cx = width / 2;
   const cy = height * 0.55;
   const reach = Math.max(width, height) * 0.75;
   const backdrop = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
-  backdrop.addColorStop(0, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, ${0.2 + beatPulse * 0.14})`);
+  backdrop.addColorStop(0, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, ${0.2 + beatPulse * (fever ? 0.3 : 0.16)})`);
   backdrop.addColorStop(1, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, 0)`);
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
-  if (state === 'playing' && beatPulse > 0 && !reducedMotion.matches) {
+  if ((state === 'playing' || state === 'ending') && beatPulse > 0 && !reducedMotion.matches) {
     ctx.lineWidth = 2;
-    ctx.strokeStyle = `hsla(190, 100%, ${palette.lum}%, ${beatPulse * 0.18})`;
+    ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum}%, ${beatPulse * 0.2})`;
     ctx.beginPath();
     ctx.arc(cx, cy, reach * (1 - beatPulse) * 0.9, 0, TAU);
     ctx.stroke();
   }
-  for (const s of spheres) drawSphere(s);
+  const now = state === 'title' || state === 'select' ? 0 : songTime();
+  for (const s of spheres) {
+    if (s.ambient) drawAmbient(s);
+  }
+  for (let i = spheres.length - 1; i >= 0; i--) {
+    if (!spheres[i].ambient) drawNote(spheres[i], now);
+  }
   if (state === 'title') drawVisualizer();
   drawEffects(dt);
   if (flash > 0) {
     flash = Math.max(0, flash - dt * 4);
-    ctx.fillStyle = `hsla(350, 100%, 55%, ${flash * 0.16})`;
+    ctx.fillStyle = `hsla(${flashHue}, 100%, 55%, ${flash * 0.16})`;
+    ctx.fillRect(-30, -30, width + 60, height + 60);
+  }
+  const darkness = state === 'ending' ? clamp((endTime - 1) / (END_DURATION - 1), 0, 1) : state === 'results' ? 1 : 0;
+  if (darkness > 0) {
+    ctx.fillStyle = `rgba(0, 0, 0, ${darkness * 0.88})`;
     ctx.fillRect(-30, -30, width + 60, height + 60);
   }
   ctx.restore();
 }
 
-function frame(now) {
-  const dt = Math.min((now - lastFrame) / 1000, 0.05);
-  lastFrame = now;
+function frame(timestamp) {
+  const dt = Math.min((timestamp - lastFrame) / 1000, 0.05);
+  lastFrame = timestamp;
   if (state === 'playing') update(dt);
+  else if (state === 'ending') updateEnding(dt);
   else if (inMenu()) ambient(dt);
-  if (state === 'playing' || inMenu()) beatPulse = Math.max(0, beatPulse - dt * 4);
+  if (state === 'playing' || state === 'ending' || inMenu()) beatPulse = Math.max(0, beatPulse - dt * 4);
   root.style.setProperty('--pulse', reducedMotion.matches ? '0' : beatPulse.toFixed(3));
   render(dt);
   requestAnimationFrame(frame);
@@ -747,6 +954,7 @@ $('carousel').addEventListener('wheel', (event) => {
 canvas.addEventListener('pointerdown', hit);
 window.addEventListener('pointerup', release);
 window.addEventListener('pointercancel', release);
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 document.addEventListener('pointerdown', unlockAudio);
 $('play-btn').addEventListener('click', () => {
   unlockAudio();

@@ -8,10 +8,12 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 
 ## Gameplay
 
-- Each song is analyzed when it loads to find its tempo and beat phase, and spheres spawn on that beat grid.
-- Hold spheres stay in place and show a ring: press and keep holding until it fills for a bonus point.
-- A hit right on the beat is **Perfect** (+2); any other hit is +1.
-- Spheres blink before turning red. Hitting a red sphere costs 1 point and breaks the combo.
+- Each song is decoded and analyzed when it loads (onset envelope, tempo and beat phase) to generate a chart: notes land on the strong beats of the song, so new songs get charts automatically.
+- Every note shows an approach ring that closes exactly on its beat. Hits are graded Perfect, Great or Good; early or late taps are misses.
+- Hold notes must stay pressed until their ring fills. Up to 4 simultaneous touches are supported.
+- Red notes with an ✕ are bombs: touching one costs a point and breaks the combo.
+- Combos raise a fever multiplier (×2 from 15, ×3 from 30) with hit sounds, milestones and particles.
+- Finishing a level fades the music and the screen out with a celebration before the results appear.
 - Reach the level goal to unlock the next one. Stars depend on how fast you clear the level.
 - The title screen and level select preview each song with a live audio visualizer.
 - Best times, volume and theme are saved in the browser.

@@ -9,13 +9,12 @@ export const LEVELS = GOALS.map((goal, i) => ({
   difficulty: DIFFICULTIES[i],
   hue: HUES[i],
   song: `assets/music/music${i + 1}`,
-  maxSpheres: 8 + i * 3,
-  perBeat: 1 + Math.floor(i / 3),
-  speed: 1 + i * 0.18,
-  lifetime: Math.max(2.4, 4.6 - i * 0.3),
-  hazardChance: 0.12 + i * 0.025,
-  holdChance: 0.14 + i * 0.02,
-  beatsPerSpawn: i < 2 ? 2 : 1,
+  approach: Math.max(0.6, 1.15 - i * 0.07),
+  subdivision: i < 2 ? 1 : 2,
+  density: Math.min(0.85, 0.45 + i * 0.06),
+  holdEvery: Math.max(5, 9 - i),
+  bombEvery: i < 1 ? 0 : Math.max(7, 14 - i),
+  minGap: Math.max(0.2, 0.5 - i * 0.045),
 }));
 
 export function starsFor(goal, seconds) {
@@ -24,12 +23,73 @@ export function starsFor(goal, seconds) {
   return 1;
 }
 
-export function judge(secondsFromBeat) {
-  return secondsFromBeat <= 0.1 ? 'perfect' : 'good';
+export const HIT_WINDOW = 0.16;
+
+export function judge(offset) {
+  const distance = Math.abs(offset);
+  if (distance <= 0.05) return 'perfect';
+  if (distance <= 0.1) return 'great';
+  return distance <= HIT_WINDOW ? 'good' : 'miss';
 }
 
 export function pointsFor(grade) {
-  return grade === 'perfect' ? 2 : 1;
+  return grade === 'perfect' ? 2 : grade === 'miss' ? 0 : 1;
+}
+
+export function multiplierFor(combo) {
+  return combo >= 30 ? 3 : combo >= 15 ? 2 : 1;
+}
+
+function seeded(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
+export function buildChart(envelope, hopSeconds, tempo, options, duration = envelope.length * hopSeconds) {
+  const { subdivision = 1, density = 0.5, holdEvery = 8, bombEvery = 0, minGap = 0.25, seed = 7 } = options;
+  const step = tempo.period / subdivision;
+  const radius = Math.max(1, Math.round(0.04 / hopSeconds));
+  const strengthAt = (time) => {
+    const center = Math.round(time / hopSeconds);
+    let peak = 0;
+    for (let i = Math.max(0, center - radius); i <= Math.min(envelope.length - 1, center + radius); i++) peak = Math.max(peak, envelope[i]);
+    return peak;
+  };
+  const slots = [];
+  for (let time = tempo.phase; time < duration - 0.5; time += step) {
+    if (time >= 1) slots.push({ time, strength: strengthAt(time), onBeat: Math.abs((time - tempo.phase) / tempo.period - Math.round((time - tempo.phase) / tempo.period)) < 0.01 });
+  }
+  const sorted = slots.map((slot) => slot.strength).sort((a, b) => a - b);
+  const threshold = sorted[Math.floor(sorted.length * (1 - density))] ?? 0;
+  const random = seeded(seed);
+  const notes = [];
+  let x = 0.5;
+  let y = 0.5;
+  let holdDue = false;
+  for (const slot of slots) {
+    if (slot.strength < threshold || slot.strength <= 0) continue;
+    if (notes.length && slot.time - notes[notes.length - 1].time < minGap - 1e-6) continue;
+    const index = notes.length;
+    const angle = random() * Math.PI * 2;
+    const jump = 0.18 + random() * 0.22;
+    x = Math.min(0.9, Math.max(0.1, x + Math.cos(angle) * jump));
+    y = Math.min(0.9, Math.max(0.1, y + Math.sin(angle) * jump));
+    const note = { time: slot.time, x, y, hold: false, bomb: false };
+    if (holdEvery && index % holdEvery === holdEvery - 1) holdDue = true;
+    if (bombEvery && index % bombEvery === bombEvery - 1 && !slot.onBeat) note.bomb = true;
+    else if (holdDue && slot.onBeat) {
+      holdDue = false;
+      note.hold = true;
+      note.holdEnd = slot.time + tempo.period * (random() < 0.5 ? 1 : 2);
+    }
+    notes.push(note);
+  }
+  return notes;
 }
 
 export const DEFAULT_TEMPO = { period: 0.5, phase: 0 };
@@ -39,17 +99,26 @@ export function onsetEnvelope(samples, sampleRate, hop = 512) {
   const envelope = new Float32Array(frames);
   const alpha = 1 - Math.exp((-2 * Math.PI * 150) / sampleRate);
   let low = 0;
-  let previous = 0;
+  let previousLow = 0;
+  let previousFull = 0;
   for (let f = 0; f < frames; f++) {
-    let energy = 0;
+    let lowEnergy = 0;
+    let fullEnergy = 0;
     for (let i = f * hop, end = i + hop; i < end; i++) {
       low += alpha * (samples[i] - low);
-      energy += low * low;
+      lowEnergy += low * low;
+      fullEnergy += samples[i] * samples[i];
     }
-    energy = Math.sqrt(energy / hop);
-    envelope[f] = Math.max(0, energy - previous);
-    previous = energy;
+    const lowLog = Math.log1p(1000 * Math.sqrt(lowEnergy / hop));
+    const fullLog = Math.log1p(1000 * Math.sqrt(fullEnergy / hop));
+    envelope[f] = Math.max(0, lowLog - previousLow) + 0.5 * Math.max(0, fullLog - previousFull);
+    previousLow = lowLog;
+    previousFull = fullLog;
   }
+  let mean = 0;
+  for (const value of envelope) mean += value;
+  mean /= frames || 1;
+  for (let f = 0; f < frames; f++) envelope[f] = Math.max(0, envelope[f] - mean);
   return envelope;
 }
 

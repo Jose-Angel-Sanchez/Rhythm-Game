@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, isUnlocked, formatTime } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, isUnlocked, formatTime } from '../src/logic.js';
 
 test('levels keep the original goals and one song each', () => {
   assert.deepEqual(LEVELS.map((l) => l.goal), [10, 23, 45, 70, 100, 130, 160, 190]);
@@ -13,12 +13,31 @@ test('stars scale with the level goal', () => {
   assert.equal(starsFor(10, 11), 1);
 });
 
-test('on-beat hits are perfect and worth double', () => {
-  assert.equal(judge(0.05), 'perfect');
-  assert.equal(judge(0.15), 'good');
-  assert.equal(judge(0.3), 'good');
+test('hits are graded by distance to the note time', () => {
+  assert.equal(judge(-0.03), 'perfect');
+  assert.equal(judge(0.08), 'great');
+  assert.equal(judge(-0.15), 'good');
+  assert.equal(judge(0.3), 'miss');
   assert.equal(pointsFor('perfect'), 2);
   assert.equal(pointsFor('good'), 1);
+  assert.equal(multiplierFor(14), 1);
+  assert.equal(multiplierFor(15), 2);
+  assert.equal(multiplierFor(30), 3);
+});
+
+test('charts place notes on strong beats of the grid with holds and spacing', () => {
+  const hop = 0.01;
+  const envelope = new Float32Array(6000);
+  for (let i = 13; i < envelope.length; i += 50) envelope[i] = 1;
+  const tempo = analyzeTempo(envelope, hop);
+  const chart = buildChart(envelope, hop, tempo, { subdivision: 2, density: 0.6, holdEvery: 4, minGap: 0.3 });
+  assert.ok(chart.length > 50);
+  for (const note of chart) {
+    const beats = (note.time - tempo.phase) / tempo.period;
+    assert.ok(Math.abs(beats - Math.round(beats)) < 0.01);
+  }
+  assert.ok(chart.some((note) => note.hold && note.holdEnd > note.time));
+  assert.ok(chart.every((note) => note.x >= 0.1 && note.x <= 0.9 && note.y >= 0.1 && note.y <= 0.9));
 });
 
 test('tempo analysis finds the beat period and phase of a pulse train', () => {
