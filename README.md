@@ -18,9 +18,11 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - The title screen and level select preview each song with a live audio visualizer.
 - Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
 - Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
-- The first 8 levels are classical piano pieces played at their natural tempo, with variations on each repeat; their notes are charted from the score itself (`piano-*.json`), so every circle lands on a played note; levels 9 to 16 use the original soundtrack.
-- Points can be spent in the shop to buy locked songs or the spawn upgrade, which adds more notes per song without speeding up the music.
-- Opening a reward chest shakes it, bursts light rays and coins and counts up the bonus.
+- The first 8 levels are classical piano pieces played at their natural tempo, with drums that build up and variations on each repeat; their notes are charted from the score itself (`piano-*.json`), so every circle lands on a played note; levels 9 to 16 use the original soundtrack.
+- Before each level you pick a difficulty (Easy, Normal, Hard, Expert). Hard and Expert are bought in the shop and multiply the points you earn; locked songs can be bought there too.
+- Like Guitar Hero, every miss muffles the music and drains your energy. Running out of energy, or reaching the end of the song before the goal, fails the level.
+- You can play any song stored on your device: it is analyzed in the browser to generate its chart.
+- After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up.
 - Best times, stars, points, volume and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
 

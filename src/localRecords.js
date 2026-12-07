@@ -37,10 +37,13 @@ function getProgress() {
       lastDaily: typeof saved.lastDaily === 'string' ? saved.lastDaily : '',
       spent: Number(saved.spent) || 0,
       owned: Array.isArray(saved.owned) ? saved.owned : [],
-      spawn: Number(saved.spawn) || 0,
+      spawn: Math.min(2, Number(saved.spawn) || 0),
+      mode: Number.isInteger(saved.mode) ? saved.mode : 1,
+      wins: Number(saved.wins) || 0,
+      freeAt: Number(saved.freeAt) || 0,
     };
   } catch {
-    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0 };
+    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0, mode: 1, wins: 0, freeAt: 0 };
   }
 }
 

@@ -24,7 +24,8 @@ export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], ind
   difficulty,
   hue,
   tier,
-  price: index === 0 ? 0 : 100 + 150 * (index + 1),
+  price: index === 0 ? 0 : Math.round((1500 * 1.28 ** (index - 1)) / 100) * 100,
+  minPlayer: index === 0 ? 1 : 1 + Math.floor(index * 0.6),
   song: `assets/music/${id}`,
   tempo: period ? { period, phase: 0.5 % period } : null,
   life: Math.max(0.95, 1.6 - tier * 0.09),
@@ -32,7 +33,24 @@ export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], ind
   bombEvery: tier < 1 ? 0 : Math.max(8, 15 - tier),
 }));
 
-export const SPAWN_UPGRADES = [1500, 4000, 9000];
+export const MODES = [
+  { name: 'Fácil', boost: 0, life: 1.25, reward: 1, drain: 0.06, price: 0, minPlayer: 1 },
+  { name: 'Normal', boost: 1, life: 1, reward: 1.5, drain: 0.08, price: 0, minPlayer: 1 },
+  { name: 'Difícil', boost: 2, life: 0.85, reward: 2, drain: 0.1, price: 15000, minPlayer: 5 },
+  { name: 'Experto', boost: 3, life: 0.7, reward: 3, drain: 0.12, price: 45000, minPlayer: 10 },
+];
+
+export const FREE_CHEST_MS = 10 * 60 * 1000;
+
+export function streakBonus(wins) {
+  return 1 + Math.min(wins, 10) * 0.1;
+}
+
+export function customGoal(chart, duration) {
+  const window = Math.min(45, duration * 0.6);
+  const notes = chart.filter((note) => note.time < window).length;
+  return Math.max(200, Math.round((notes * 6) / 50) * 50);
+}
 
 export function chartOptions(level, boost = 0) {
   const density = Math.min(0.9, 0.6 + level.tier * 0.045);
