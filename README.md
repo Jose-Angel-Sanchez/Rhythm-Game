@@ -15,6 +15,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Reach the level goal to unlock the next one. Stars depend on how fast you clear the level.
 - The title screen and level select preview each song with a live audio visualizer.
 - Best times, volume and theme are saved in the browser.
+- Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
 
 | Control | Action |
 |---------|--------|
