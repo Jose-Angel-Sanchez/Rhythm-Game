@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Rhythm Circles: toca las esferas al ritmo de la música, evita las rojas y supera tus mejores tiempos en 16 niveles con piano clásico y tu propia música.">
+  <meta name="description" content="Rhythm Circles: toca las esferas al ritmo de la música, evita las rojas y supera tus mejores tiempos en 55 niveles.">
   <meta name="theme-color" content="#000000">
   <title>Rhythm Circles</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2712%27 fill=%27none%27 stroke=%27%237cf3ff%27 stroke-width=%274%27/%3E%3C/svg%3E">
@@ -20,7 +20,7 @@
   <header class="hud" id="hud" hidden>
     <div class="hud-block">
       <span class="hud-label">Nivel</span>
-      <strong id="hud-level">1 / 8</strong>
+      <strong id="hud-level">1 / 55</strong>
     </div>
     <div class="hud-progress">
       <div class="hud-progress-text"><span id="hud-score">0</span> / <span id="hud-goal">10</span></div>
@@ -77,6 +77,7 @@
       <li>El anillo de color marca el tiempo que queda. Si se vacía, pierdes la nota y la música se apaga un instante.</li>
       <li>Cada fallo baja tu energía. Si se agota, o si la canción termina antes de llegar a la meta, pierdes el nivel.</li>
       <li>Mantén presionados los círculos con <b>MANTÉN</b> hasta llenar su anillo. Puedes usar hasta 4 dedos.</li>
+      <li>En Notas que caen, captura la nota de mantener y sigue presionando durante toda su longitud; no hace falta arrastrarla.</li>
       <li>Evita los círculos rojos con <b>✕</b>.</li>
       <li>Antes de cada nivel eliges dificultad. Difícil y Experto se compran en la tienda y multiplican tus puntos.</li>
       <li>Encadena combos: desde 15 aciertos entras en <b>Fiebre ×2</b> y desde 30 en <b>×3</b>.</li>
@@ -85,6 +86,7 @@
       <summary>Créditos</summary>
       <p>Rock: 12 canciones del "Rock Music Pack" de Ragnar Random. Arcade: "Stage 1", "Stage 2" y "Boss Fight" de Juhani Junkala. Ambas vía <a href="https://opengameart.org" target="_blank" rel="noopener">OpenGameArt</a>, dominio público <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>.</p>
       <p>Niveles 32 a 43: canciones de "A Music Collection" de Trinity Paradox y del pack de byzmod3d, ambas colecciones CC0 de <a href="https://opengameart.org" target="_blank" rel="noopener">OpenGameArt</a>.</p>
+      <p>Niveles 44 a 55: "NES Shooter Music" de SketchyLogic, "4 Music Box Tracks" de Aureolus_Omicron y tres piezas de "Dark Sci-Fi Audio Pack" de SRG774, todas CC0 de <a href="https://opengameart.org" target="_blank" rel="noopener">OpenGameArt</a>.</p>
       <p>Iconos: <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>, licencia ISC. Mascotas Beat y Nota: diseño propio. Universo 3D con <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, licencia MIT.</p>
       <p>Estrellas de recompensa: <a href="https://kenney.nl/assets/ui-pack" target="_blank" rel="noopener">UI Pack</a> de Kenney, licencia CC0. Cofres: <a href="https://opengameart.org/content/treasure-chests" target="_blank" rel="noopener">Treasure Chests</a> de SpriteAttack, licencia CC0.</p>
       <p>Efectos de sonido: "The Essential Retro Video Game Sound Effects Collection" de Juhani Junkala, dominio público <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>, vía <a href="https://opengameart.org/content/512-sound-effects-8-bit-style" target="_blank" rel="noopener">OpenGameArt</a>.</p>
@@ -136,6 +138,30 @@
     <button class="btn primary" id="profile-save" type="button">Guardar perfil</button>
   </div>
 
+  <div class="panel sheet settings-sheet" id="settings-sheet" hidden role="dialog" aria-labelledby="settings-title">
+    <button class="sheet-close" type="button" aria-label="Cerrar ajustes"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <h2 id="settings-title">Ajustes</h2>
+    <p class="sheet-meta">Personaliza el audio y el aspecto del juego.</p>
+    <section class="settings-group" aria-labelledby="settings-audio-title">
+      <h3 id="settings-audio-title">Audio</h3>
+      <label class="setting-control" for="music-volume">
+        <span>Música <output id="music-volume-value" for="music-volume">80%</output></span>
+        <input id="music-volume" type="range" min="0" max="1" step="0.01" aria-label="Volumen de la música">
+      </label>
+      <label class="setting-control" for="sfx-volume">
+        <span>Efectos de sonido <output id="sfx-volume-value" for="sfx-volume">80%</output></span>
+        <input id="sfx-volume" type="range" min="0" max="1" step="0.01" aria-label="Volumen de los efectos de sonido">
+      </label>
+    </section>
+    <section class="settings-group" aria-labelledby="settings-theme-title">
+      <h3 id="settings-theme-title">Tema</h3>
+      <div class="theme-options" role="radiogroup" aria-labelledby="settings-theme-title">
+        <label class="theme-option"><input type="radio" name="theme" value="dark" data-theme-option>Oscuro</label>
+        <label class="theme-option"><input type="radio" name="theme" value="light" data-theme-option>Claro</label>
+      </div>
+    </section>
+  </div>
+
   <div class="scrim" id="scrim" hidden></div>
 
   <section class="screen menu-screen title-screen" data-screen="title" aria-labelledby="title-heading">
@@ -166,15 +192,9 @@
       <button class="icon-btn" id="howto-btn" type="button" aria-label="Cómo jugar" aria-controls="howto">
         <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
       </button>
-      <button class="icon-btn" type="button" data-theme-toggle aria-label="Cambiar a tema claro">
-        <svg class="lucide icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        <svg class="lucide icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <button class="icon-btn" type="button" data-open-settings aria-label="Abrir ajustes" aria-controls="settings-sheet">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>
       </button>
-      <label class="volume-pill">
-        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
-        <span class="sr-only">Volumen</span>
-        <input type="range" min="0" max="1" step="0.01" data-volume>
-      </label>
     </nav>
   </section>
 
@@ -186,7 +206,10 @@
       <div>
         <h2 id="select-heading">Elige tu pista</h2>
       </div>
-      <p class="select-progress" id="select-progress">0 / 43 completados</p>
+      <p class="select-progress" id="select-progress">0 / 55 completados</p>
+      <button class="icon-btn" type="button" data-open-settings aria-label="Abrir ajustes" aria-controls="settings-sheet">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>
+      </button>
     </header>
     <div class="carousel" id="carousel" aria-label="Niveles" aria-roledescription="carrusel"></div>
     <div class="select-controls">
@@ -223,17 +246,7 @@
         <button class="btn" id="restart-btn" type="button">Reiniciar nivel</button>
         <button class="btn" data-go-menu type="button">Selección de nivel</button>
       </div>
-      <div class="settings">
-        <label class="volume-pill">
-          <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
-          <span class="sr-only">Volumen</span>
-          <input type="range" min="0" max="1" step="0.01" data-volume>
-        </label>
-        <button class="icon-btn" type="button" data-theme-toggle aria-label="Cambiar a tema claro">
-          <svg class="lucide icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          <svg class="lucide icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-        </button>
-      </div>
+      <button class="btn" type="button" data-open-settings aria-controls="settings-sheet">Ajustes</button>
     </div>
   </section>
 

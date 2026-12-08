@@ -1,6 +1,6 @@
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneGrade, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -20,7 +20,7 @@ const LOCK_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><r
 const settings = loadSettings();
 const audio = new Audio();
 audio.preload = 'auto';
-audio.volume = settings.volume;
+audio.volume = settings.musicVolume;
 const songFormat = audio.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
 const analysisCache = new Map();
 const tempoBySong = new Map();
@@ -30,6 +30,7 @@ let audioContext = null;
 let analyser = null;
 let freqData = null;
 let sfxContext = null;
+let sfxMasterGain = null;
 let audioUnlocked = false;
 let palette = null;
 let width = 0;
@@ -106,12 +107,15 @@ let lastFrame = performance.now();
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+    const normalizeVolume = (value) => typeof value === 'number' ? Math.min(1, Math.max(0, value)) : null;
+    const legacyVolume = normalizeVolume(saved.volume) ?? 0.8;
     return {
-      volume: typeof saved.volume === 'number' ? Math.min(1, Math.max(0, saved.volume)) : 0.8,
+      musicVolume: normalizeVolume(saved.musicVolume) ?? legacyVolume,
+      sfxVolume: normalizeVolume(saved.sfxVolume) ?? legacyVolume,
       theme: saved.theme === 'light' ? 'light' : 'dark',
     };
   } catch {
-    return { volume: 0.8, theme: 'dark' };
+    return { musicVolume: 0.8, sfxVolume: 0.8, theme: 'dark' };
   }
 }
 
@@ -129,8 +133,9 @@ function applyTheme() {
   document.body.dataset.skin = progress.skin || 'default';
   document.body.classList.toggle('theme-dark', !light);
   document.querySelector('meta[name="theme-color"]').content = light ? '#f2f2f7' : '#000000';
-  document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
-    button.setAttribute('aria-label', light ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro');
+  document.querySelectorAll('[data-theme-option]').forEach((button) => {
+    button.checked = button.value === settings.theme;
+    button.closest('.theme-option').classList.toggle('selected', button.checked);
   });
   palette = {
     light,
@@ -204,6 +209,9 @@ function sfx() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     sfxContext = new AudioCtx();
+    sfxMasterGain = sfxContext.createGain();
+    sfxMasterGain.gain.value = settings.sfxVolume;
+    sfxMasterGain.connect(sfxContext.destination);
   }
   if (sfxContext.state === 'suspended') sfxContext.resume().catch(() => {});
   return sfxContext;
@@ -216,7 +224,7 @@ const SAMPLES = {};
 
 async function sample(name, gain = 0.6, delay = 0) {
   const c = sfx();
-  if (!c || settings.volume === 0) return;
+  if (!c || settings.sfxVolume === 0) return;
   let data = await SAMPLES[name];
   if (!data) return;
   if (data instanceof ArrayBuffer) {
@@ -227,8 +235,8 @@ async function sample(name, gain = 0.6, delay = 0) {
   const source = c.createBufferSource();
   const volume = c.createGain();
   source.buffer = data;
-  volume.gain.value = gain * settings.volume;
-  source.connect(volume).connect(c.destination);
+  volume.gain.value = gain;
+  source.connect(volume).connect(sfxMasterGain);
   source.start(c.currentTime + delay);
 }
 
@@ -325,7 +333,7 @@ function previewSong() {
     loadSong(songPath(state === 'title' ? LEVELS.find((l) => l.id === 'music8') : LEVELS[selectedLevel - 1]));
     analyzeSong(currentSong);
     audio.loop = true;
-    audio.volume = settings.volume;
+    audio.volume = settings.musicVolume;
     playAudio();
   }, 220);
 }
@@ -356,7 +364,7 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   shuffleState = null;
   modeIndex = clamp(chosenMode, 0, MODES.length - 1);
   mode = MODES[modeIndex];
-  noteLife = noteLife * mode.life;
+  noteLife = mode.life;
   health = 1;
   goalReached = false;
   document.body.classList.toggle('theme-bts', Boolean(level.bts));
@@ -386,7 +394,7 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   if (!level.shuffle) loadSong(custom ? custom.src : songPath(level));
   audio.loop = false;
   audio.currentTime = 0;
-  audio.volume = settings.volume;
+  audio.volume = settings.musicVolume;
   audioUnlocked = true;
   ensureAudioGraph();
   sfx();
@@ -408,7 +416,7 @@ async function chartFor(l, a, options) {
   const authored = l.custom ? null : await authoredChart(l.id);
   if (authored?.notes?.length) return chartFromAuthored(authored.notes, options);
   const sheet = l.tempo ? await fetch(`${l.song}.json`).then((response) => response.json()).catch(() => null) : null;
-  return sheet ? chartFromNotes(sheet.notes, a.tempo, modeIndex ? { ...options, minGap: Math.min(options.minGap, 0.12) } : options) : buildChart(a.envelope, a.hopSeconds, a.tempo, options, a.duration);
+  return sheet ? chartFromNotes(sheet.notes, a.tempo, options) : buildChart(a.envelope, a.hopSeconds, a.tempo, options, a.duration);
 }
 
 function shuffleLevel(genre) {
@@ -614,7 +622,9 @@ function drawNoteMarks(s, now) {
 
 function drawFlatNote(s, now) {
   if (playStyle === 'lanes' && s.hold) {
-    const tail = Math.max(HUD_SPACE, laneY(s.holdEnd, now));
+    const tail = s.heldBy === undefined
+      ? Math.max(HUD_SPACE, laneY(s.holdEnd, now))
+      : laneHoldTailY(s.y, s.holdEnd - now, hitY() - HUD_SPACE, fallTime(), HUD_SPACE);
     ctx.fillStyle = `hsla(${s.hue}, 90%, ${palette.lum}%, 0.35)`;
     ctx.fillRect(s.x - s.r * 0.35, tail, s.r * 0.7, Math.max(0, s.y - tail));
   }
@@ -906,7 +916,7 @@ function update(dt) {
   for (const s of [...spheres]) {
     if (playStyle === 'lanes') {
       s.x = laneX(s.lane);
-      s.y = s.heldBy !== undefined ? hitY() : laneY(s.time, now);
+      s.y = laneNoteY(s.time, now, hitY(), HUD_SPACE, fallTime(), s.heldY);
     }
     if (s.heldBy !== undefined) {
       const holdStart = s.holdStartedAt ?? s.time;
@@ -1005,6 +1015,7 @@ function hit(event) {
   const points = lanes ? lanePoints(reaction, fallTime()) : pointsFor(reaction, noteLife);
   if (s.hold) {
     s.heldBy = event.pointerId;
+    s.heldY = s.y;
     if (lanes) {
       s.holdStartedAt = songTime();
       s.holdEnd = holdEndFromPress(s.time, s.holdEnd, s.holdStartedAt);
@@ -1091,19 +1102,19 @@ function failLevel(reason) {
   flashHue = 0;
   shake = reducedMotion.matches ? 0 : 0.5;
   audio.preservesPitch = false;
-  sample('error', 0.7);
+  sample('error', 0.28);
   banner('NIVEL PERDIDO', 0, 1.6);
 }
 
 function updateFailing(dt) {
   endTime += dt;
   audio.playbackRate = Math.max(0.3, 1 - endTime * 0.55);
-  audio.volume = settings.volume * clamp(1 - endTime / 1.4, 0, 1);
+  audio.volume = settings.musicVolume * clamp(1 - endTime / 1.4, 0, 1);
   if (endTime < 1.6) return;
   audio.pause();
   audio.playbackRate = 1;
   audio.preservesPitch = true;
-  audio.volume = settings.volume;
+  audio.volume = settings.musicVolume;
   clearMuffle();
   showFailed();
 }
@@ -1139,13 +1150,13 @@ function endLevel() {
 
 function updateEnding(dt) {
   endTime += dt;
-  audio.volume = settings.volume * clamp(1 - endTime / 1.4, 0, 1);
+  audio.volume = settings.musicVolume * clamp(1 - endTime / 1.4, 0, 1);
   if (Math.random() < dt * 8 && endTime < 1.4) {
     burst({ x: width * (0.15 + Math.random() * 0.7), y: height * (0.2 + Math.random() * 0.5), r: 20 }, level.hue + (Math.random() - 0.5) * 120, 18, 1.2);
   }
   if (endTime >= END_DURATION) {
     audio.pause();
-    audio.volume = settings.volume;
+    audio.volume = settings.musicVolume;
     completeLevel();
   }
 }
@@ -1421,7 +1432,7 @@ function toggleShop(open) {
   } else closeSheets();
 }
 
-const SHEETS = ['shop', 'howto', 'difficulty', 'gift', 'daily', 'profile-sheet'];
+const SHEETS = ['shop', 'howto', 'difficulty', 'gift', 'daily', 'profile-sheet', 'settings-sheet'];
 
 function openSheet(id) {
   for (const other of SHEETS) if (other !== id) $(other).hidden = true;
@@ -1655,7 +1666,9 @@ function drawAmbient(s) {
 
 function drawNote(s, now) {
   if (playStyle === 'lanes' && s.hold) {
-    const tail = Math.max(HUD_SPACE, laneY(s.holdEnd, now));
+    const tail = s.heldBy === undefined
+      ? Math.max(HUD_SPACE, laneY(s.holdEnd, now))
+      : laneHoldTailY(s.y, s.holdEnd - now, hitY() - HUD_SPACE, fallTime(), HUD_SPACE);
     ctx.fillStyle = `hsla(${s.hue}, 90%, ${palette.lum}%, 0.35)`;
     ctx.fillRect(s.x - s.r * 0.35, tail, s.r * 0.7, Math.max(0, s.y - tail));
   }
@@ -1902,6 +1915,9 @@ $('play-btn').addEventListener('click', () => {
 });
 $('howto-btn').addEventListener('click', () => toggleHowto($('howto').hidden));
 $('howto-close').addEventListener('click', () => toggleHowto(false));
+document.querySelectorAll('[data-open-settings]').forEach((button) => {
+  button.addEventListener('click', () => openSheet('settings-sheet'));
+});
 $('back-btn').addEventListener('click', openTitle);
 $('prev-btn').addEventListener('click', () => selectLevel(selectedLevel - 1));
 $('next-level-btn').addEventListener('click', () => selectLevel(selectedLevel + 1));
@@ -2008,21 +2024,32 @@ document.querySelectorAll('[data-go-menu]').forEach((button) => button.addEventL
   if (state === 'pause' && score > 0) bank(Math.round(score / 2));
   openSelect();
 }));
-document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.addEventListener('click', () => {
-  settings.theme = settings.theme === 'light' ? 'dark' : 'light';
+const musicVolumeInput = $('music-volume');
+const sfxVolumeInput = $('sfx-volume');
+const updateVolumeLabels = () => {
+  $('music-volume-value').textContent = `${Math.round(settings.musicVolume * 100)}%`;
+  $('sfx-volume-value').textContent = `${Math.round(settings.sfxVolume * 100)}%`;
+};
+musicVolumeInput.value = String(settings.musicVolume);
+sfxVolumeInput.value = String(settings.sfxVolume);
+updateVolumeLabels();
+musicVolumeInput.addEventListener('input', () => {
+  settings.musicVolume = Number(musicVolumeInput.value);
+  audio.volume = settings.musicVolume;
+  updateVolumeLabels();
+  saveSettings();
+});
+sfxVolumeInput.addEventListener('input', () => {
+  settings.sfxVolume = Number(sfxVolumeInput.value);
+  if (sfxMasterGain && sfxContext) sfxMasterGain.gain.setTargetAtTime(settings.sfxVolume, sfxContext.currentTime, 0.015);
+  updateVolumeLabels();
+  saveSettings();
+});
+document.querySelectorAll('[data-theme-option]').forEach((input) => input.addEventListener('change', () => {
+  settings.theme = input.value;
   saveSettings();
   applyTheme();
 }));
-const volumeInputs = document.querySelectorAll('[data-volume]');
-volumeInputs.forEach((input) => {
-  input.value = String(settings.volume);
-  input.addEventListener('input', () => {
-    settings.volume = Number(input.value);
-    audio.volume = settings.volume;
-    volumeInputs.forEach((other) => { other.value = input.value; });
-    saveSettings();
-  });
-});
 document.addEventListener('fullscreenchange', () => {
   $('fullscreen-btn').setAttribute('aria-label', document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa');
 });

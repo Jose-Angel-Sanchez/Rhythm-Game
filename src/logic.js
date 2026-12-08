@@ -42,6 +42,18 @@ const TRACKS = [
   ['rock-cc0-brazilian-swing', 'Brazilian Swing From The Northeast', 3, 25, 800],
   ['arcade-cc0-floresta-chuva', 'Floresta Chuva Unimisto', 4, 155, 900],
   ['arcade-cc0-futurista', 'Futurista Unimisto', 5, 275, 1050],
+  ['arcade-cc0-nes-boss', 'NES Boss', 4, 0, 900],
+  ['arcade-cc0-nes-map', 'NES Map', 3, 210, 800],
+  ['arcade-cc0-nes-mars', 'NES Mars', 4, 10, 850],
+  ['arcade-cc0-nes-mercury', 'NES Mercury', 4, 40, 900],
+  ['arcade-cc0-nes-venus', 'NES Venus', 3, 60, 750],
+  ['arcade-cc0-sector', 'Sector', 4, 240, 900],
+  ['arcade-cc0-pulse', 'Pulse', 5, 300, 1050],
+  ['arcade-cc0-urgent', 'Urgent', 5, 350, 1100],
+  ['piano-cc0-spooky-waltz', 'Spooky Waltz', 4, 260, 1000],
+  ['piano-cc0-cute-tune', 'Cute Tune', 3, 340, 900],
+  ['piano-cc0-sad-tune', 'Sad Tune', 4, 200, 1000],
+  ['piano-cc0-happy-polka', 'Happy Polka', 5, 100, 1100],
 ];
 
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
@@ -62,10 +74,10 @@ export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], ind
 }));
 
 export const MODES = [
-  { name: 'Fácil', boost: 0, gap: 1.6, life: 1.3, reward: 1, drain: 0.035, holds: false, bombs: false, maxSingles: 1, price: 0, minPlayer: 1 },
-  { name: 'Normal', boost: 1, gap: 1, life: 1.1, reward: 1.5, drain: 0.045, holds: true, bombs: false, maxSingles: 2, price: 0, minPlayer: 1 },
-  { name: 'Difícil', boost: 2, gap: 1, life: 0.95, reward: 2, drain: 0.055, holds: true, bombs: true, maxSingles: 4, price: 15000, minPlayer: 5 },
-  { name: 'Experto', boost: 3, gap: 1, life: 0.75, reward: 3, drain: 0.065, holds: false, bombs: true, maxSingles: 6, price: 45000, minPlayer: 10 },
+  { name: 'Fácil', boost: 0, gap: 1.8, life: 1.6, reward: 1, drain: 0.035, holds: false, bombs: false, maxSingles: 1, price: 0, minPlayer: 1 },
+  { name: 'Normal', boost: 1, gap: 1.35, life: 1.45, reward: 1.5, drain: 0.045, holds: true, bombs: false, maxSingles: 2, price: 0, minPlayer: 1 },
+  { name: 'Difícil', boost: 2, gap: 1.05, life: 1.25, reward: 2, drain: 0.055, holds: true, bombs: true, maxSingles: 2, price: 15000, minPlayer: 5 },
+  { name: 'Experto', boost: 3, gap: 0.9, life: 1.1, reward: 3, drain: 0.065, holds: false, bombs: true, maxSingles: 3, price: 45000, minPlayer: 10 },
 ];
 
 export const LANE_WINDOW = 0.25;
@@ -73,6 +85,16 @@ export const LANE_WINDOW = 0.25;
 export function laneFallTime(distance, viewportHeight, difficultyLife) {
   const pixelsPerSecond = Math.max(180, viewportHeight / (2 * difficultyLife));
   return Math.max(0.45, distance / pixelsPerSecond);
+}
+
+export function laneNoteY(noteTime, now, hitLine, top, fallDuration, heldY) {
+  if (Number.isFinite(heldY)) return heldY;
+  return hitLine - ((noteTime - now) / fallDuration) * (hitLine - top);
+}
+
+export function laneHoldTailY(headY, remaining, distance, fallDuration, top) {
+  const speed = distance / Math.max(0.45, fallDuration);
+  return Math.max(top, headY - Math.max(0, remaining) * speed);
 }
 
 export function laneGrade(offset) {
@@ -142,12 +164,13 @@ export function customGoal(chart, duration) {
 export function chartOptions(level, mode = MODES[1]) {
   const { boost } = mode;
   const density = Math.min(0.9, 0.6 + level.tier * 0.045);
-  const minGap = Math.max(0.14, 0.34 - level.tier * 0.03);
+  const minimumGaps = [0.48, 0.4, 0.3, 0.22];
+  const minGap = Math.max(minimumGaps[boost], Math.max(0.14, 0.34 - level.tier * 0.03) * mode.gap);
   return {
     ...level,
-    subdivision: boost >= 2 ? 4 : 2,
-    density: Math.min(0.97, density + boost * 0.08),
-    minGap: minGap * (1 - boost * 0.18) * mode.gap,
+    subdivision: boost >= 3 ? 4 : 2,
+    density: Math.min(0.95, density + boost * 0.025),
+    minGap,
     holdEvery: mode.holds ? level.holdEvery : 0,
     bombEvery: mode.bombs ? Math.max(6, level.bombEvery || 10) : 0,
     seed: level.number * 97,

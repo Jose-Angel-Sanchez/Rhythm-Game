@@ -2,7 +2,7 @@
 
 ![Rhythm Circles](assets/banner.png)
 
-Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 43 levels, each with its own song.
+Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 55 levels, each with its own song.
 
 **Play:** https://rhythm-game-joseangelsanchezs-projects.vercel.app/
 
@@ -16,10 +16,11 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Finishing a level fades the music and the screen out with a celebration before the results appear.
 - Reach the level goal to unlock the next one. Stars depend on accuracy.
 - The title screen and level select preview each song with a live audio visualizer.
+- Music volume and sound-effect volume have independent controls, and the light/dark theme can be changed in Settings.
 - Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
 - Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
-- The first 8 levels are public-domain piano pieces with score-based charts; levels 9 to 16 use the demo soundtrack, levels 17 to 31 use OpenGameArt tracks, and levels 32 to 43 add twelve more CC0 tracks across varied styles.
-- Before each level you pick a difficulty: Easy (single notes, sparse), Normal (adds holds, up to 2 singles at once), Hard (holds, bombs, up to 4 singles) or Expert (fast singles and bombs, no holds). Hard and Expert are bought in the shop and multiply the points you earn; locked songs can be bought there too.
+- The first 8 levels are public-domain piano pieces with score-based charts; levels 9 to 16 use the demo soundtrack, levels 17 to 31 use OpenGameArt tracks, and levels 32 to 55 add 24 more CC0 tracks across varied styles.
+- Before each level you pick a difficulty: Easy (sparse single notes), Normal (adds holds, up to 2 notes at once), Hard (holds and bombs with at least 300 ms between generated notes) or Expert (faster notes and bombs, no holds). Falling notes stay on screen for a longer reaction window, and Hard and Expert multiply points.
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
 - All in-game sound effects are CC0 samples from Juhani Junkala's OpenGameArt collection.
 - Two play styles: tap circles as they appear, or tap falling notes in four lanes anywhere on screen before they pass the hit line; closer timing earns more points.
@@ -32,7 +33,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Lucide icons, two mascots (Beat and Nota) that react on the title, results and game over screens, and a Guitar Hero inspired stage: colored fret lanes that light up on touch, beat lines scrolling down the highway and a red to green energy meter.
 - Kenney UI Pack reward stars and SpriteAttack's OpenGameArt treasure chests, both CC0.
 - A player profile (name and photo) is stored locally in a versioned format ready to sync with a future online account.
-- Best times, stars, points, volume and theme are saved in the browser.
+- Best times, stars, points, separate music/effect volume levels and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
 
 | Control | Action |

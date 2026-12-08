@@ -290,7 +290,7 @@ kbd {
 
 .select-top {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 16px;
   width: min(100%, 980px);
@@ -539,31 +539,81 @@ input:focus-visible {
   margin-top: 22px;
 }
 
-.settings {
+.settings-sheet {
+  width: min(100%, 440px);
+}
+
+.settings-group {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--panel-line);
+  text-align: left;
+}
+
+.settings-group h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.setting-control {
+  display: grid;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.setting-control > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-control output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-control input[type="range"] {
+  width: 100%;
+}
+
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-option {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--panel-line);
-}
-
-.volume-pill {
-  display: inline-flex;
-  align-items: center;
   gap: 10px;
-  height: 42px;
-  padding: 0 14px;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--panel-line);
+  background: var(--glass);
   color: var(--text);
+  cursor: pointer;
 }
 
-.volume-pill svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
+.theme-option.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.theme-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.theme-option:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 input[type="range"] {
@@ -1329,7 +1379,6 @@ body.theme-light .icon-moon {
 .dock,
 .profile,
 .hud,
-.volume-pill,
 .icon-btn,
 .btn:not(.primary),
 .shop-item,
@@ -1986,7 +2035,6 @@ body.theme-bts {
 .panel,
 .dock,
 .profile,
-.volume-pill,
 .icon-btn,
 .btn:not(.primary),
 .mode,

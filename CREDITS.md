@@ -6,6 +6,9 @@
 - From Chiptune Adventures by Juhani Junkala on OpenGameArt (https://opengameart.org/node/74001), CC0: "Stage 1", "Stage 2" and "Boss Fight".
 - From A Music Collection by Trinity Paradox on OpenGameArt (https://opengameart.org/content/a-music-collection), CC0: "Ascended Nostalgia", "Augmented Pathway", "Benny Where Is My Record", "Colorless Machine", "Diminished Man", "Exotic Dome", "Husband Of Ragtime", "The Monument Of Chocolate Jack" and "Yellow Goof".
 - From the FL Studio music pack by byzmod3d on OpenGameArt (https://opengameart.org/content/a-music-pack-i-created-when-i-used-fl-studio), CC0: "Brazilian Swing From The Northeast", "Floresta Chuva Unimisto" and "Futurista Unimisto".
+- From NES Shooter Music by SketchyLogic on OpenGameArt (https://opengameart.org/content/nes-shooter-music-5-tracks-3-jingles), CC0: "Boss", "Map", "Mars", "Mercury" and "Venus".
+- From 4 Music Box Tracks by Aureolus_Omicron on OpenGameArt (https://opengameart.org/content/4-music-box-tracks), CC0: "Spooky Waltz", "Cute Tune", "Sad Tune" and "Happy Polka".
+- From Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt (https://opengameart.org/content/dark-sci-fi-audio-pack), CC0: "Sector", "Pulse" and "Urgent".
 - `piano-*` tracks: original synthesized arrangements of public domain works.
 - `music1` to `music8`: generated with Suno under its free plan, for demonstration only.
 

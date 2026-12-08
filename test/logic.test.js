@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneGrade, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
-  assert.equal(LEVELS.length, 43);
+  assert.equal(LEVELS.length, 55);
   assert.ok(LEVELS.slice(0, 8).every((l) => l.song.startsWith('assets/music/piano-') && l.tempo));
   assert.equal(LEVELS[8].song, 'assets/music/music1');
   assert.ok(LEVELS.every((l) => l.goal >= 100));
@@ -13,7 +13,16 @@ test('piano songs come first and every level has a goal and price', () => {
 });
 
 test('twelve additional OpenGameArt CC0 levels have both audio formats', () => {
-  const addedLevels = LEVELS.slice(31);
+  const addedLevels = LEVELS.slice(31, 43);
+  assert.equal(addedLevels.length, 12);
+  assert.ok(addedLevels.every((level) =>
+    level.id.includes('cc0-')
+    && existsSync(`${level.song}.mp3`)
+    && existsSync(`${level.song}.ogg`)));
+});
+
+test('twelve more CC0 levels have both audio formats', () => {
+  const addedLevels = LEVELS.slice(43);
   assert.equal(addedLevels.length, 12);
   assert.ok(addedLevels.every((level) =>
     level.id.includes('cc0-')
@@ -53,6 +62,25 @@ test('lane holds last their charted duration from the press, not the fall time',
   assert.equal(holdEndFromPress(4, 5.2, 4), 5.2);
 });
 
+test('lane holds stay at their captured height while their tail counts down', () => {
+  const capturedY = laneNoteY(4, 3.8, 600, 50, 1.8);
+  assert.ok(capturedY < 600);
+  assert.equal(laneNoteY(4, 4.8, 600, 50, 1.8, capturedY), capturedY);
+  const tailStart = laneHoldTailY(capturedY, 1, 550, 1.8, 50);
+  const tailHalfway = laneHoldTailY(capturedY, 0.5, 550, 1.8, 50);
+  assert.ok(tailHalfway > tailStart);
+  assert.equal(laneHoldTailY(capturedY, 0, 550, 1.8, 50), capturedY);
+});
+
+test('hard falling notes keep a human reaction window and spacing', () => {
+  const hard = chartOptions(LEVELS[52], MODES[2]);
+  const hardChart = chartFromNotes([[0.5, 0], [0.6, 0], [0.75, 0], [1, 0], [1.25, 0]], { period: 0.5, phase: 0 }, hard);
+  assert.equal(hard.subdivision, 2);
+  assert.ok(hard.minGap >= 0.3);
+  assert.ok(laneFallTime(600, 800, MODES[2].life) >= 1.8);
+  assert.ok(hardChart.every((note, index) => index === 0 || note.time - hardChart[index - 1].time >= hard.minGap));
+});
+
 test('authored charts keep timing and respect difficulty rules', () => {
   const notes = [{ t: 2, type: 'hold', len: 1 }, { t: 1, type: 'tap' }, { t: 3, type: 'bomb' }];
   const hard = chartFromAuthored(notes, chartOptions(LEVELS[12], MODES[2]));
@@ -78,7 +106,7 @@ test('difficulties follow their note rules', () => {
   assert.ok(hard.holdEvery > 0 && hard.bombEvery > 0);
   assert.equal(expert.holdEvery, 0);
   assert.ok(expert.bombEvery > 0);
-  assert.deepEqual(MODES.map((m) => m.maxSingles), [1, 2, 4, 6]);
+  assert.deepEqual(MODES.map((m) => m.maxSingles), [1, 2, 2, 3]);
 });
 
 test('stars follow accuracy', () => {
