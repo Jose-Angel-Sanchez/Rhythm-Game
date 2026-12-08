@@ -332,7 +332,18 @@ function fallbackAnalysis() {
   return { envelope: new Float32Array(18000).fill(1), hopSeconds, tempo: DEFAULT_TEMPO, duration: 180 };
 }
 
-const songTime = () => (!audio.paused && audio.readyState > 1 ? audio.currentTime : elapsed - clockBase);
+let mediaTime = -1;
+let mediaAt = 0;
+const songTime = () => {
+  if (audio.paused || audio.readyState <= 1) return elapsed - clockBase;
+  const now = performance.now() / 1000;
+  if (audio.currentTime !== mediaTime) {
+    mediaTime = audio.currentTime;
+    mediaAt = now;
+  }
+  const latency = audioContext ? audioContext.outputLatency || audioContext.baseLatency || 0 : 0;
+  return mediaTime + Math.min(0.3, now - mediaAt) * audio.playbackRate - Math.min(0.3, latency);
+};
 
 function playAudio() {
   audio.play().catch(() => {});
@@ -541,6 +552,22 @@ function drawUniverse(dt) {
     }
   }
   ctx.restore();
+}
+
+let view = new DOMMatrix();
+
+function updateView() {
+  const live = universe !== 'classic' && !use3d() && !reducedMotion.matches && ['countdown', 'playing', 'pause', 'ending', 'failing'].includes(state);
+  if (!live) {
+    view = new DOMMatrix();
+    return;
+  }
+  const t = elapsed;
+  view = new DOMMatrix()
+    .translate(width / 2 + Math.sin(t * 0.4) * 10, height / 2 + Math.sin(t * 0.27) * 8)
+    .rotate(Math.sin(t * 0.23) * 2.5)
+    .scale(1.04 + beatPulse * 0.02)
+    .translate(-width / 2, -height / 2);
 }
 
 const use3d = () => universe === 'depth' && playStyle === 'circles' && room3d.isReady() && ['countdown', 'playing', 'pause', 'ending', 'failing'].includes(state);
@@ -757,8 +784,13 @@ function spawnNote(note) {
   const small = Math.min(width, height) < 600;
   const r = small ? 28 : 36;
   if (playStyle === 'lanes') {
-    const lane = Math.min(LANES - 1, Math.floor(note.x * LANES));
-    if (spheres.some((o) => !o.ambient && o.lane === lane && Math.abs(o.time - note.time) < 0.18)) return;
+    let lane = Math.min(LANES - 1, Math.floor(note.x * LANES));
+    const blocked = (l) => spheres.some((o) => !o.ambient && o.lane === l && (Math.abs(o.time - note.time) < 0.18 || (o.hold && note.time < o.holdEnd + 0.2)));
+    if (blocked(lane)) {
+      const free = [0, 1, 2, 3].filter((l) => !blocked(l));
+      if (!free.length) return;
+      lane = free[Math.floor(Math.random() * free.length)];
+    }
     if (!note.hold && !note.bomb && spheres.filter((o) => !o.ambient && !o.hold && !o.bomb && Math.abs(o.time - note.time) < 0.05).length >= Math.min(2, mode.maxSingles)) return;
     spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : FRET_HUES[lane], born: songTime(), heldBy: undefined, progress: 0 });
     return;
@@ -932,7 +964,8 @@ function hit(event) {
   event.preventDefault();
   if (!activePointers.has(event.pointerId) && activePointers.size >= MAX_POINTERS) return;
   activePointers.add(event.pointerId);
-  const s = findSphere(event.clientX, event.clientY);
+  const point = view.inverse().transformPoint(new DOMPoint(event.clientX, event.clientY));
+  const s = findSphere(point.x, point.y);
   if (!s) return;
   const reaction = songTime() - s.time;
   const lanes = playStyle === 'lanes';
@@ -1759,6 +1792,9 @@ function render(dt) {
     ctx.stroke();
   }
   const now = state === 'title' || state === 'select' ? 0 : songTime();
+  updateView();
+  ctx.save();
+  ctx.transform(view.a, view.b, view.c, view.d, view.e, view.f);
   drawUniverse(dt);
   if (playStyle === 'lanes' && !inMenu() && ['playing', 'countdown', 'pause', 'ending', 'failing'].includes(state)) drawLanes();
   for (const s of spheres) {
@@ -1769,6 +1805,7 @@ function render(dt) {
   }
   if (state === 'title') drawVisualizer();
   drawEffects(dt);
+  ctx.restore();
   if (flash > 0) {
     flash = Math.max(0, flash - dt * 4);
     ctx.fillStyle = `hsla(${flashHue}, 100%, 55%, ${flash * 0.16})`;

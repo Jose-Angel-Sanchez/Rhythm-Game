@@ -15,6 +15,7 @@ let roomMaterial;
 let halfX = 4;
 let size = { width: 0, height: 0 };
 const balls = new Map();
+let clock = 0;
 
 export const isReady = () => Boolean(renderer);
 
@@ -108,6 +109,7 @@ function spawn(note, width, height) {
     vx: (Math.random() - 0.5) * 3,
     vy: Math.random() * 3,
     vz: (Math.random() - 0.5) * 3,
+    squash: 0,
   };
   scene.add(ball, shadow);
   balls.set(note, body);
@@ -144,6 +146,11 @@ export function update(active, notes, dt, width, height, hue) {
   roomMaterial.color.set(`hsl(${Math.round(hue)}, 80%, 60%)`);
   const live = new Set(notes);
   for (const [note, body] of balls) if (!live.has(note)) remove(note, body);
+  clock += dt;
+  camera.position.set(Math.sin(clock * 0.35) * 1.4, Math.sin(clock * 0.23) * 0.7, Math.sin(clock * 0.17) * 0.8);
+  camera.lookAt(0, 0, (ROOM_NEAR + ROOM_FAR) / 2);
+  camera.rotateZ(Math.sin(clock * 0.2) * 0.05);
+  camera.updateMatrixWorld();
   const projected = new THREE.Vector3();
   const focal = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
   for (const note of notes) {
@@ -153,18 +160,24 @@ export function update(active, notes, dt, width, height, hue) {
       body.x += body.vx * dt;
       body.y += body.vy * dt;
       body.z += body.vz * dt;
-      if (body.y < -HALF_Y + RADIUS) body.vy = Math.max(Math.abs(body.vy), 5 + Math.random() * 3);
+      if (body.y < -HALF_Y + RADIUS) {
+        body.vy = Math.max(Math.abs(body.vy), 5 + Math.random() * 3);
+        body.squash = 1;
+      }
+      body.squash = Math.max(0, body.squash - dt * 5);
       bounce(body, 'y', 'vy', -HALF_Y + RADIUS, HALF_Y - RADIUS);
       bounce(body, 'x', 'vx', -halfX + RADIUS, halfX - RADIUS);
       bounce(body, 'z', 'vz', ROOM_FAR + RADIUS, ROOM_NEAR - RADIUS);
     }
-    body.ball.position.set(body.x, body.y, body.z);
+    const q = body.squash;
+    body.ball.scale.set(1 + q * 0.35, 1 - q * 0.45, 1 + q * 0.35);
+    body.ball.position.set(body.x, body.y - q * RADIUS * 0.45, body.z);
     body.shadow.position.set(body.x, -HALF_Y + 0.01, body.z);
     body.shadow.scale.setScalar(Math.max(0.3, 1 - (body.y + HALF_Y) / (HALF_Y * 2)));
     projected.set(body.x, body.y, body.z).project(camera);
     note.x = ((projected.x + 1) / 2) * width;
     note.y = ((1 - projected.y) / 2) * height;
-    note.r = Math.max(MIN_HIT_RADIUS, (RADIUS * focal) / -body.z);
+    note.r = Math.max(MIN_HIT_RADIUS, (RADIUS * focal) / camera.position.distanceTo(body.ball.position));
   }
   renderer.render(scene, camera);
 }
