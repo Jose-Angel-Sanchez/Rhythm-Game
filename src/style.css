@@ -65,7 +65,7 @@ body {
 canvas {
   position: fixed;
   inset: 0;
-  width: 100vw;
+  width: 100dvw;
   height: 100dvh;
   display: block;
   touch-action: none;
@@ -95,7 +95,7 @@ canvas {
   overflow-y: auto;
   background: radial-gradient(circle at 50% 30%, transparent 0, color-mix(in srgb, var(--bg) 70%, transparent) 70%);
   backdrop-filter: blur(6px);
-  animation: fade-in 0.25s ease-out;
+  animation: digital-in 0.32s steps(8, end);
 }
 
 .menu-screen {
@@ -2162,4 +2162,39 @@ body[data-skin="vapor"] {
 .skin-item {
   border-left: 4px solid var(--accent);
   padding-left: 10px;
+}
+
+@media (max-width: 380px), (max-height: 480px) {
+  html {
+    font-size: 13px;
+  }
+
+  .screen {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .sheet {
+    width: min(96dvw, 420px);
+    max-height: 96dvh;
+  }
+}
+
+@media (max-width: 300px), (max-height: 360px) {
+  html {
+    font-size: 11px;
+  }
+}
+
+@keyframes digital-in {
+  0% { opacity: 0; clip-path: inset(0 0 100% 0); filter: hue-rotate(90deg) contrast(1.6); }
+  40% { opacity: 1; clip-path: inset(0 0 45% 0); transform: translateX(-3px); }
+  60% { transform: translateX(3px); }
+  100% { clip-path: inset(0 0 0 0); filter: none; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen {
+    animation: fade-in 0.2s ease-out;
+  }
 }
