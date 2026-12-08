@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { LEVELS, customGoal, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
+import { LEVELS, customGoal, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES, PETS, UPGRADES, rewardMultiplier, drainFactor, bonusItem } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
   assert.equal(LEVELS.length, 59);
@@ -208,4 +208,18 @@ test('levels unlock in order', () => {
 
 test('time is shown in seconds', () => {
   assert.equal(formatTime(12345), '12.35 s');
+});
+
+test('pets and upgrades scale rewards and protect the player', () => {
+  assert.equal(PETS[0].price, 0);
+  assert.ok(PETS.every((p, i) => i === 0 || p.price > PETS[i - 1].price));
+  assert.ok(UPGRADES.every((u) => u.prices.length === 3 && u.minPlayer.length === 3));
+  assert.equal(rewardMultiplier('beat', 0), 1);
+  assert.equal(rewardMultiplier('rey', 3), 1.35);
+  assert.equal(rewardMultiplier('missing'), 1);
+  assert.equal(drainFactor(3).toFixed(2), '0.64');
+  assert.equal(bonusItem(() => 0.1), 'revive');
+  assert.equal(bonusItem(() => 0.5), null);
+  assert.equal(rollChest(() => 0.045, 0).multiplier, 1);
+  assert.equal(rollChest(() => 0.045, 3).multiplier, 3);
 });

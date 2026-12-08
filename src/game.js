@@ -1,6 +1,6 @@
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, PETS, UPGRADES, REVIVE_PRICE, rewardMultiplier, drainFactor, bonusItem, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -61,6 +61,8 @@ let mode = MODES[1];
 let modeIndex = 1;
 let noteLife = 1;
 let health = 1;
+let shieldsLeft = 0;
+let revived = false;
 let failReason = '';
 let customLevel = null;
 let goalReached = false;
@@ -74,7 +76,7 @@ const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: 
 // Circles show slightly before their note so a tap on sight lands on the sound.
 const CIRCLE_LEAD = 0.12;
 const LANES = 4;
-const FRET_HUES = [130, 2, 50, 212];
+const FRET_HUES = [188, 262, 318, 40];
 const laneFlash = new Array(LANES).fill(0);
 const SEGMENT = 30;
 const SHUFFLE_SEGMENTS = 6;
@@ -401,6 +403,8 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   mode = MODES[modeIndex];
   noteLife = mode.life;
   health = 1;
+  shieldsLeft = progress.upgrades.shield;
+  revived = false;
   goalReached = false;
   document.body.classList.toggle('theme-bts', Boolean(level.bts));
   applyTheme();
@@ -541,7 +545,7 @@ function drawUniverseTransition(dt) {
   ctx.globalAlpha = 0.9 * envelope;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `900 italic ${Math.round(Math.min(width * 0.09, 58))}px Inter, "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `900 italic ${Math.round(Math.min(width * 0.09, 58))}px Orbitron, "Segoe UI", system-ui, sans-serif`;
   ctx.shadowColor = `hsl(${transition.hue}, 100%, 60%)`;
   ctx.shadowBlur = reducedMotion.matches ? 8 : 24;
   ctx.fillStyle = palette.text;
@@ -656,7 +660,7 @@ function noteLabel(s, r) {
   ctx.fillStyle = palette.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 11px Inter, "Segoe UI", system-ui, sans-serif';
+  ctx.font = '900 11px Orbitron, "Segoe UI", system-ui, sans-serif';
   if (s.bomb) ctx.fillText('BOMBA', s.x, s.y + r + 14);
   else ctx.fillText(s.heldBy === undefined ? 'MANTÉN' : `${Math.round((s.progress || 0) * 100)}%`, s.x, s.y);
   ctx.restore();
@@ -734,6 +738,7 @@ function drawFlatNote(s, now) {
 
 function paintNote(s, now) {
   if (use3d()) drawNoteMarks(s, now);
+  else if (playStyle === 'lanes') drawTile(s, now);
   else if (universe === 'depth') {
     const k = 0.65 + 0.6 * (s.y / height);
     ctx.save();
@@ -750,57 +755,123 @@ function drawLanes() {
   const left = laneLeft();
   const w = laneWidth();
   const y = hitY();
+  const top = HUD_SPACE;
   ctx.save();
-  const board = ctx.createLinearGradient(0, HUD_SPACE, 0, height);
-  board.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  board.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
-  ctx.fillStyle = board;
-  ctx.fillRect(left, HUD_SPACE, w * LANES, height - HUD_SPACE);
+  for (let i = 0; i < LANES; i++) {
+    ctx.fillStyle = palette.light ? `rgba(16, 19, 42, ${i % 2 ? 0.05 : 0.09})` : `rgba(140, 160, 255, ${i % 2 ? 0.03 : 0.06})`;
+    ctx.fillRect(left + i * w, top, w, y - top);
+  }
   const beat = level.tempo || 0.5;
-  const travel = y - HUD_SPACE;
-  const spacing = travel * (beat / fallTime());
+  const spacing = (y - top) * (beat / fallTime());
   if (spacing > 12) {
     ctx.strokeStyle = palette.text;
-    ctx.globalAlpha = 0.1;
-    ctx.lineWidth = 2;
-    for (let fy = y + ((songTime() / beat) % 1) * spacing - spacing; fy > HUD_SPACE; fy -= spacing) {
+    ctx.globalAlpha = 0.07;
+    ctx.lineWidth = 1;
+    for (let fy = y + ((songTime() / beat) % 1) * spacing - spacing; fy > top; fy -= spacing) {
       ctx.beginPath();
       ctx.moveTo(left, fy);
       ctx.lineTo(left + w * LANES, fy);
       ctx.stroke();
     }
   }
-  ctx.strokeStyle = palette.text;
-  ctx.globalAlpha = 0.18;
+  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = palette.light ? '#0067e6' : '#22e6ff';
   ctx.lineWidth = 1;
   for (let i = 0; i <= LANES; i++) {
     ctx.beginPath();
-    ctx.moveTo(left + i * w, HUD_SPACE);
-    ctx.lineTo(left + i * w, height);
+    ctx.moveTo(left + i * w, top);
+    ctx.lineTo(left + i * w, y);
     ctx.stroke();
   }
-  ctx.globalAlpha = 0.7;
+  const now = performance.now();
+  const keyTop = y + 6;
+  const keyH = Math.max(40, height - keyTop - 8);
+  for (let i = 0; i < LANES; i++) {
+    const hue = level.bts ? 275 : FRET_HUES[i];
+    const lit = Math.max(0, 1 - (now - laneFlash[i]) / 180);
+    const kx = left + i * w + 2;
+    const grad = ctx.createLinearGradient(0, keyTop, 0, keyTop + keyH);
+    grad.addColorStop(0, lit ? `hsl(${hue}, 95%, ${70 - lit * 15}%)` : '#f3f6ff');
+    grad.addColorStop(1, lit ? `hsl(${hue}, 95%, 40%)` : '#a9b1d4');
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(kx, keyTop, w - 4, keyH, [0, 0, 8, 8]);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = `hsl(${hue}, 95%, 58%)`;
+    ctx.fillRect(kx, keyTop, w - 4, 4);
+  }
+  ctx.fillStyle = '#05060f';
+  for (const i of [1, 2]) ctx.fillRect(left + i * w - w * 0.16, keyTop, w * 0.32, keyH * 0.55);
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = palette.light ? '#0067e6' : '#22e6ff';
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = ctx.shadowColor;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(left, y);
   ctx.lineTo(left + w * LANES, y);
   ctx.stroke();
-  const now = performance.now();
-  for (let i = 0; i < LANES; i++) {
-    const hue = level.bts ? 275 : FRET_HUES[i];
-    const lit = Math.max(0, 1 - (now - laneFlash[i]) / 180);
-    const r = Math.min(30, w * 0.32);
-    ctx.globalAlpha = 0.35 + lit * 0.6;
-    ctx.fillStyle = `hsl(${hue}, 90%, ${30 + lit * 30}%)`;
-    ctx.beginPath();
-    ctx.arc(laneX(i), y, r * (1 + lit * 0.12), 0, TAU);
-    ctx.fill();
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = `hsl(${hue}, 90%, 60%)`;
+  ctx.restore();
+}
+
+function drawTile(s, now) {
+  const w = laneWidth() - 8;
+  const h = Math.min(w * 1.25, (hitY() - HUD_SPACE) * 0.2);
+  const held = s.heldBy !== undefined;
+  let top = s.y - h / 2;
+  if (s.hold) {
+    const tail = held
+      ? laneHoldTailY(s.y, s.holdEnd - now, hitY() - HUD_SPACE, fallTime(), HUD_SPACE)
+      : Math.max(HUD_SPACE, laneY(s.holdEnd, now));
+    top = Math.min(top, tail);
+  }
+  const bottom = s.y + h / 2;
+  const x = s.x - w / 2;
+  const edge = s.bomb ? '#ff3b4e' : `hsl(${s.hue}, 100%, 62%)`;
+  ctx.save();
+  const fill = ctx.createLinearGradient(0, top, 0, bottom);
+  fill.addColorStop(0, s.bomb ? 'rgba(80, 0, 10, 0.85)' : '#0b0d1c');
+  fill.addColorStop(1, s.bomb ? 'rgba(255, 40, 60, 0.85)' : `hsl(${s.hue}, 85%, ${held ? 52 : 26}%)`);
+  ctx.fillStyle = fill;
+  ctx.shadowColor = edge;
+  ctx.shadowBlur = held ? 26 : 12;
+  ctx.beginPath();
+  ctx.roundRect(x, top, w, bottom - top, 6);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = edge;
+  ctx.fillRect(x + 4, bottom - 5, w - 8, 3);
+  if (s.hold && held) {
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(x, bottom - (bottom - top) * (s.progress || 0), w, (bottom - top) * (s.progress || 0));
+    ctx.globalAlpha = 1;
+  }
+  if (s.bomb) {
+    const k = Math.min(w, h) * 0.22;
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(s.x - k, s.y - k);
+    ctx.lineTo(s.x + k, s.y + k);
+    ctx.moveTo(s.x + k, s.y - k);
+    ctx.lineTo(s.x - k, s.y + k);
     ctx.stroke();
   }
   ctx.restore();
+  if (s.bomb) {
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '900 11px Orbitron, "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('BOMBA', s.x, top - 8);
+    ctx.restore();
+  } else noteLabel(s, h / 2);
 }
 
 function runCountdown(ready = Promise.resolve()) {
@@ -1151,8 +1222,20 @@ function miss(s, label) {
 }
 
 function damage(amount) {
-  health = Math.max(0, health - amount);
+  if (shieldsLeft > 0) {
+    shieldsLeft -= 1;
+    banner(`ESCUDO · ${shieldsLeft}`, 190, 0.7);
+    return;
+  }
+  health = Math.max(0, health - amount * drainFactor(progress.upgrades.battery));
   muffle();
+  if (health <= 0 && state === 'playing' && !revived && progress.revives > 0) {
+    revived = true;
+    progress.revives -= 1;
+    localRecords.saveProgress(progress);
+    health = 0.5;
+    banner('¡SEGUNDA OPORTUNIDAD!', 140, 1.4);
+  }
   updateHud();
   if (health <= 0 && state === 'playing') failLevel('Se agotó tu energía por fallar demasiadas notas.');
 }
@@ -1241,11 +1324,12 @@ function completeLevel() {
   const stars = starsFor(accuracy);
   const bonus = streakBonus(progress.wins);
   progress.wins += 1;
-  const earned = Math.round((score + stars * 50 + maxCombo * 2) * mode.reward * bonus);
+  const perks = rewardMultiplier(progress.pet, progress.upgrades.magnet);
+  const earned = Math.round((score + stars * 50 + maxCombo * 2) * mode.reward * bonus * perks);
   if (!level.custom) progress.bestStars[level.id] = Math.max(progress.bestStars[level.id] || 0, stars);
   const levelBefore = playerLevel(progress.total).level;
   bank(earned);
-  $('results-earned').textContent = `+${fmt(earned)} pts`;
+  $('results-earned').textContent = perks > 1 ? `+${fmt(earned)} pts · bono ×${perks.toFixed(2)}` : `+${fmt(earned)} pts`;
   $('results-streak').hidden = progress.wins < 2;
   $('results-streak').textContent = `Racha de ${progress.wins} victorias: puntos ×${bonus.toFixed(1)}`;
   $('results-levelup').hidden = true;
@@ -1300,13 +1384,16 @@ function showLevelUp(before) {
   const now = playerLevel(progress.total).level;
   if (now <= before) return;
   progress.freeAt = 0;
+  progress.revives += now - before;
   localRecords.saveProgress(progress);
   $('results-levelup').hidden = false;
-  $('results-levelup').textContent = `¡Nivel ${now}! Tienes un cofre gratis esperando`;
+  $('results-levelup').textContent = `¡Nivel ${now}! Cofre gratis y una segunda oportunidad`;
 }
 
 function chestPicker(box, label, near, base, onPicked, onResolved) {
-  const prizes = [rollChest(), rollChest(), rollChest()];
+  const luck = progress.upgrades.luck;
+  const prizes = [rollChest(Math.random, luck), rollChest(Math.random, luck), rollChest(Math.random, luck)];
+  const item = bonusItem(Math.random, luck);
   if (!prizes.some((p) => p.multiplier >= 3) && Math.random() < 0.25) prizes[Math.floor(Math.random() * 3)] = { multiplier: 3, label: '¡JACKPOT!' };
   delete box.dataset.done;
   near.hidden = true;
@@ -1329,7 +1416,8 @@ function chestPicker(box, label, near, base, onPicked, onResolved) {
       button.querySelector('.prize').textContent = `+${fmt(bonus)}`;
       spawnCoins(button.querySelector('.coins'), prize.multiplier >= 3 ? 46 : prize.multiplier >= 1 ? 30 : 16);
       chestSound(prize.multiplier);
-      countUp(label, prize.label, bonus);
+      countUp(label, item ? `${prize.label} + Segunda oportunidad` : prize.label, bonus);
+      if (item) progress.revives += 1;
       bank(bonus);
       if (prize.multiplier >= 3) {
         flash = 1;
@@ -1503,7 +1591,84 @@ function buySkin(id) {
   renderShop();
 }
 
+function buyPet(id) {
+  const pet = PETS.find((item) => item.id === id);
+  if (!pet) return;
+  if (!progress.pets.includes(id)) {
+    if (!canBuy(pet) || !spend(pet.price)) return;
+    progress.pets.push(id);
+  }
+  progress.pet = id;
+  localRecords.saveProgress(progress);
+  renderPets();
+  renderShop();
+}
+
+function upgradeOffer(u) {
+  const owned = progress.upgrades[u.id];
+  return owned >= u.prices.length ? null : { price: u.prices[owned], minPlayer: u.minPlayer[owned] };
+}
+
+function buyUpgrade(id) {
+  const u = UPGRADES.find((item) => item.id === id);
+  const offer = u && upgradeOffer(u);
+  if (!offer || !canBuy(offer) || !spend(offer.price)) return;
+  progress.upgrades[id] += 1;
+  localRecords.saveProgress(progress);
+  renderShop();
+}
+
+function buyRevive() {
+  if (!spend(REVIVE_PRICE)) return;
+  progress.revives += 1;
+  localRecords.saveProgress(progress);
+  renderShop();
+}
+
+const PET_PARTS = {
+  beat: ['<path class="mascot-band" d="M22 58a38 38 0 0 1 76 0"/><rect class="mascot-cup" x="12" y="52" width="16" height="26" rx="6"/><rect class="mascot-cup" x="92" y="52" width="16" height="26" rx="6"/>', ''],
+  nota: ['<path class="mascot-ear" d="M28 40 34 10l22 20Zm64 0-6-30-22 20Z"/>', ''],
+  robo: ['<path class="mascot-band" d="M60 30V14"/><circle class="mascot-tip" cx="60" cy="11" r="6"/>', '<rect class="mascot-visor" x="32" y="52" width="56" height="20" rx="10"/>'],
+  draco: ['<path class="mascot-wing" d="M28 62 2 40l8 40Zm64 0 26-22-8 40Z"/><path class="mascot-horn" d="M38 40 32 12l18 22Zm44 0 6-28-18 22Z"/>', ''],
+  astro: ['', '<circle class="mascot-helmet" cx="60" cy="64" r="46"/><path class="mascot-shine" d="M30 46a34 34 0 0 1 18-18"/>'],
+  rey: ['', '<path class="mascot-crown" d="M34 36 40 12l12 14 8-18 8 18 12-14 6 24Z"/>'],
+};
+const MOUTHS = { idle: 'M50 80q10 7 20 0', happy: 'M46 78q14 16 28 0Z', sad: 'M50 86q10-8 20 0' };
+
+function petSvg(id, mood) {
+  const [back, front] = PET_PARTS[id] ?? PET_PARTS.beat;
+  return `${back}<circle class="mascot-body" cx="60" cy="66" r="36"/><ellipse class="mascot-eye" cx="47" cy="62" rx="5" ry="7"/><ellipse class="mascot-eye" cx="73" cy="62" rx="5" ry="7"/><circle class="mascot-cheek" cx="38" cy="76" r="5"/><circle class="mascot-cheek" cx="82" cy="76" r="5"/><path class="mascot-mouth" d="${MOUTHS[mood] ?? MOUTHS.idle}"/>${front}`;
+}
+
+function renderPets() {
+  document.querySelectorAll('svg.mascot').forEach((svg) => {
+    svg.innerHTML = petSvg(progress.pet, svg.dataset.mood);
+    svg.dataset.pet = progress.pet;
+  });
+}
+
 function renderShop() {
+  $('shop-pets').innerHTML = PETS.map((pet) => {
+    const owned = progress.pets.includes(pet.id);
+    const active = progress.pet === pet.id;
+    return `<div class="shop-item pet-item">
+      <svg class="mascot shop-pet" data-mood="idle" viewBox="0 0 120 120" aria-hidden="true">${petSvg(pet.id, 'idle')}</svg>
+      <div><strong>${pet.name}</strong><small>${active ? 'Te acompaña' : pet.description}</small></div>
+      <button class="btn primary" type="button" data-buy-pet="${pet.id}" ${active || (!owned && !canBuy(pet)) ? 'disabled' : ''}>${active ? 'Activa' : owned ? 'Elegir' : priceText(pet)}</button>
+    </div>`;
+  }).join('');
+  $('shop-boosts').innerHTML = UPGRADES.map((u) => {
+    const owned = progress.upgrades[u.id];
+    const offer = upgradeOffer(u);
+    const pips = u.prices.map((_, i) => `<i class="${i < owned ? 'on' : ''}"></i>`).join('');
+    return `<div class="shop-item boost-item">
+      <div><strong>${u.name} <span class="pips" aria-label="Nivel ${owned} de ${u.prices.length}">${pips}</span></strong><small>${owned ? u.effect(owned) : u.description}</small></div>
+      <button class="btn primary" type="button" data-buy-upgrade="${u.id}" ${!offer || !canBuy(offer) ? 'disabled' : ''}>${offer ? priceText(offer) : 'Máximo'}</button>
+    </div>`;
+  }).join('') + `<div class="shop-item boost-item">
+      <div><strong>Segunda oportunidad <span class="count">×${progress.revives}</span></strong><small>Si se agota tu energía, vuelves con la mitad. Una por nivel.</small></div>
+      <button class="btn primary" type="button" data-buy-revive ${balance() >= REVIVE_PRICE ? '' : 'disabled'}>${fmt(REVIVE_PRICE)} pts</button>
+    </div>`;
   $('shop-skins').innerHTML = SKINS.map((skin) => {
     const owned = progress.skins.includes(skin.id);
     const active = progress.skin === skin.id;
@@ -1834,7 +1999,7 @@ function drawNote(s, now) {
     ctx.beginPath();
     ctx.arc(s.x, s.y, r + 12, -Math.PI / 2, -Math.PI / 2 + TAU * s.progress);
     ctx.stroke();
-    ctx.font = '900 11px Inter, "Segoe UI", system-ui, sans-serif';
+    ctx.font = '900 11px Orbitron, "Segoe UI", system-ui, sans-serif';
     ctx.fillText(s.heldBy === undefined ? 'MANTÉN' : `${Math.round(s.progress * 100)}%`, s.x, s.y);
   }
   ctx.globalAlpha = 1;
@@ -1885,7 +2050,7 @@ function drawEffects(dt) {
     const t = 1 - p.life / p.max;
     p.y -= 50 * dt;
     ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.8);
-    ctx.font = `900 ${Math.round(p.size * (t < 0.15 ? 0.6 + t * 2.7 : 1))}px Inter, "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `900 ${Math.round(p.size * (t < 0.15 ? 0.6 + t * 2.7 : 1))}px Orbitron, "Segoe UI", system-ui, sans-serif`;
     ctx.fillStyle = p.hue === 0 ? (palette.light ? '#5f5b78' : '#9b97b8') : `hsl(${p.hue}, 100%, ${palette.lum + 8}%)`;
     ctx.fillText(p.text, p.x, p.y);
   }
@@ -1899,7 +2064,7 @@ function drawEffects(dt) {
     const t = 1 - b.life / b.max;
     const scale = t < 0.2 ? 0.5 + (t / 0.2) * 0.6 : 1.1 - Math.min(0.1, (t - 0.2) * 0.5);
     ctx.globalAlpha = Math.min(1, (b.life / b.max) * 3);
-    ctx.font = `900 italic ${Math.round(Math.min(width * 0.09, 64) * scale)}px Inter, "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `900 italic ${Math.round(Math.min(width * 0.09, 64) * scale)}px Orbitron, "Segoe UI", system-ui, sans-serif`;
     ctx.fillStyle = b.hue === 0 ? (palette.light ? '#5f5b78' : '#9b97b8') : `hsl(${b.hue}, 100%, ${palette.lum + 10}%)`;
     ctx.shadowColor = `hsla(${b.hue}, 100%, 60%, 0.8)`;
     ctx.shadowBlur = 24;
@@ -2069,6 +2234,9 @@ $('shop').addEventListener('click', (event) => {
   if (button.dataset.buyMode) buyMode(Number(button.dataset.buyMode));
   else if (button.dataset.buySkin) buySkin(button.dataset.buySkin);
   else if (button.dataset.buyLevel) buyLevel(LEVELS[Number(button.dataset.buyLevel) - 1]);
+  else if (button.dataset.buyPet) buyPet(button.dataset.buyPet);
+  else if (button.dataset.buyUpgrade) buyUpgrade(button.dataset.buyUpgrade);
+  else if ('buyRevive' in button.dataset) buyRevive();
 });
 $('pause-btn').addEventListener('click', pause);
 $('resume-btn').addEventListener('click', resume);
@@ -2221,6 +2389,7 @@ const records = localRecords.getAllRecords();
 selectedLevel = Math.max(...LEVELS.filter((l) => isUnlocked(l.number, records, progress.owned)).map((l) => l.number));
 renderProfile();
 renderPlayer();
+renderPets();
 updateGift();
 show('title');
 if (!localStorage.getItem('rhythmGameSeenHowto')) {

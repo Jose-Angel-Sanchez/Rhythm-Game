@@ -166,6 +166,37 @@ export const UNIVERSES = [
   { id: 'minimal', name: 'Minimalista' },
 ];
 
+export const PETS = [
+  { id: 'beat', name: 'Beat', description: 'Tu compañero de siempre, con audífonos.', price: 0, minPlayer: 1, bonus: 0 },
+  { id: 'nota', name: 'Nota', description: 'Gatita musical. +3 % de puntos al ganar.', price: 3000, minPlayer: 2, bonus: 0.03 },
+  { id: 'robo', name: 'Robo', description: 'Robot con visor de neón. +6 % de puntos.', price: 9000, minPlayer: 4, bonus: 0.06 },
+  { id: 'draco', name: 'Draco', description: 'Dragón de cuernos dorados. +10 % de puntos.', price: 22000, minPlayer: 7, bonus: 0.1 },
+  { id: 'astro', name: 'Astro', description: 'Explorador con casco espacial. +15 % de puntos.', price: 48000, minPlayer: 10, bonus: 0.15 },
+  { id: 'rey', name: 'Rey Tecla', description: 'Monarca del piano. +20 % de puntos.', price: 95000, minPlayer: 14, bonus: 0.2 },
+];
+
+export const UPGRADES = [
+  { id: 'shield', name: 'Escudo', description: 'Ignora fallos al inicio de cada nivel.', effect: (n) => `${n} fallo${n === 1 ? '' : 's'} sin daño`, prices: [5000, 14000, 32000], minPlayer: [2, 5, 9] },
+  { id: 'battery', name: 'Batería', description: 'Cada fallo quita menos energía.', effect: (n) => `-${n * 12} % de daño`, prices: [6000, 16000, 36000], minPlayer: [3, 6, 10] },
+  { id: 'magnet', name: 'Imán', description: 'Más puntos al terminar un nivel.', effect: (n) => `+${n * 5} % de puntos`, prices: [8000, 20000, 45000], minPlayer: [3, 7, 12] },
+  { id: 'luck', name: 'Trébol', description: 'Mejores cofres con más frecuencia.', effect: (n) => `+${n * 8} % de suerte`, prices: [7000, 18000, 40000], minPlayer: [4, 8, 13] },
+];
+
+export const REVIVE_PRICE = 2500;
+
+export function rewardMultiplier(petId, magnet = 0) {
+  const pet = PETS.find((p) => p.id === petId) ?? PETS[0];
+  return 1 + pet.bonus + magnet * 0.05;
+}
+
+export function drainFactor(battery = 0) {
+  return 1 - 0.12 * battery;
+}
+
+export function bonusItem(random = Math.random, luck = 0) {
+  return random() < 0.12 + 0.03 * luck ? 'revive' : null;
+}
+
 export const FREE_CHEST_MS = 10 * 60 * 1000;
 
 export function streakBonus(wins) {
@@ -211,8 +242,8 @@ export function playerLevel(total) {
   return { level, current: total - floor, needed: need };
 }
 
-export function rollChest(random = Math.random) {
-  const roll = random();
+export function rollChest(random = Math.random, luck = 0) {
+  const roll = random() * (1 - 0.08 * luck);
   if (roll < 0.04) return { multiplier: 3, label: '¡JACKPOT!' };
   if (roll < 0.18) return { multiplier: 1, label: '¡Cofre épico!' };
   if (roll < 0.5) return { multiplier: 0.5, label: 'Cofre raro' };

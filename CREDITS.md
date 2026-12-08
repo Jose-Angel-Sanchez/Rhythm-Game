@@ -28,7 +28,11 @@ Interface icons from [Lucide](https://lucide.dev), ISC License, Copyright (c) fo
 
 ## Mascots
 
-Beat and Nota are original characters drawn for this game.
+Beat, Nota, Robo, Draco, Astro and Rey Tecla are original characters drawn for this game.
+
+## Fonts
+
+[Orbitron](https://github.com/theleagueof/orbitron) by The League of Moveable Type, SIL Open Font License 1.1. The license ships in `assets/fonts/OFL.txt`.
 
 ## Sound effects
 

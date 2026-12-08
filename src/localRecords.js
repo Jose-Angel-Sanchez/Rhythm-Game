@@ -45,9 +45,13 @@ function getProgress() {
       skins: Array.isArray(saved.skins) ? saved.skins : ['default'],
       skin: typeof saved.skin === 'string' ? saved.skin : 'default',
       chests: Array.isArray(saved.chests) ? saved.chests.filter(Number.isFinite) : [],
+      pets: Array.isArray(saved.pets) ? saved.pets : ['beat'],
+      pet: typeof saved.pet === 'string' ? saved.pet : 'beat',
+      upgrades: { shield: 0, battery: 0, magnet: 0, luck: 0, ...(saved.upgrades && typeof saved.upgrades === 'object' ? saved.upgrades : {}) },
+      revives: Number(saved.revives) || 0,
     };
   } catch {
-    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0, mode: 1, wins: 0, freeAt: 0, chests: [], style: 'circles', skins: ['default'], skin: 'default' };
+    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0, mode: 1, wins: 0, freeAt: 0, chests: [], style: 'circles', skins: ['default'], skin: 'default', pets: ['beat'], pet: 'beat', upgrades: { shield: 0, battery: 0, magnet: 0, luck: 0 }, revives: 0 };
   }
 }
 
