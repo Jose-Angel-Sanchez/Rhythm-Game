@@ -2404,3 +2404,68 @@ body:not([data-screen="title"]):not([data-screen="select"]) .icon-btn.floating {
     width: min(20vw, 130px, 40dvh);
   }
 }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .hud {
+    top: max(8px, env(safe-area-inset-top));
+    right: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 68px;
+    height: auto;
+    padding: 8px 6px;
+  }
+
+  .hud .hud-block:has(#hud-level),
+  .hud .hud-block:has(#hud-time) {
+    display: none;
+  }
+
+  .hud-progress {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hud-progress-text {
+    order: 3;
+    margin: 0;
+    font-size: 0.62rem;
+    white-space: nowrap;
+  }
+
+  .hud .bar,
+  .hud .health {
+    width: 12px;
+    height: 82px;
+    margin: 0;
+  }
+
+  .hud .bar span,
+  .hud .health span {
+    width: 100%;
+    height: 0;
+    transition: height 0.2s ease-out;
+  }
+
+  .hud .hud-block:has(#hud-combo) {
+    align-items: center;
+    min-width: 0;
+  }
+
+  .hud strong {
+    font-size: 0.75rem;
+  }
+
+  #pause-btn {
+    width: 34px;
+    height: 34px;
+    margin: auto 0 0;
+  }
+}

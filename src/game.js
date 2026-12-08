@@ -9,7 +9,7 @@ const screens = Object.fromEntries([...document.querySelectorAll('[data-screen]'
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
 const TAU = Math.PI * 2;
-const HUD_SPACE = 56;
+let HUD_SPACE = 56;
 const BARS = 72;
 const MAX_POINTERS = 4;
 const END_DURATION = 2.2;
@@ -75,8 +75,9 @@ const FRET_HUES = [130, 2, 50, 212];
 const laneFlash = new Array(LANES).fill(0);
 const SEGMENT = 30;
 const SHUFFLE_SEGMENTS = 6;
-const laneArea = () => Math.min(width - 24, 520);
-const laneLeft = () => (width - laneArea()) / 2;
+const isHudLandscape = () => width > height && height <= 560;
+const laneArea = () => Math.min(width - (isHudLandscape() ? 112 : 24), 520);
+const laneLeft = () => (isHudLandscape() ? 88 : (width - laneArea()) / 2);
 const laneWidth = () => laneArea() / LANES;
 const laneX = (lane) => laneLeft() + laneWidth() * (lane + 0.5);
 const hitY = () => height - Math.max(90, height * 0.16);
@@ -146,6 +147,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   width = window.innerWidth;
   height = window.innerHeight;
+  HUD_SPACE = isHudLandscape() ? 16 : 56;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -785,7 +787,7 @@ function resume() {
 
 function notePosition(nx, ny, r) {
   const left = r + 24;
-  const top = HUD_SPACE + r + 16;
+  const top = topBound() + r + 16;
   return {
     x: left + nx * Math.max(1, width - left * 2),
     y: top + ny * Math.max(1, height - top - r - 28),
@@ -1481,13 +1483,16 @@ function checkDaily() {
 function updateHud() {
   const pct = Math.min(100, Math.round((score / level.goal) * 100));
   const multiplier = multiplierFor(combo);
+  const vertical = isHudLandscape();
   $('hud-level').textContent = level.custom ? 'Tuya' : `${level.number} / ${LEVELS.length}`;
-  $('health-fill').style.width = `${Math.round(health * 100)}%`;
+  $('health-fill').style.width = vertical ? '100%' : `${Math.round(health * 100)}%`;
+  $('health-fill').style.height = vertical ? `${Math.round(health * 100)}%` : '100%';
   $('health-bar').setAttribute('aria-valuenow', String(Math.round(health * 100)));
   $('health-bar').classList.toggle('low', health < 0.35);
   $('hud-score').textContent = String(score);
   $('hud-goal').textContent = String(level.goal);
-  $('hud-fill').style.width = `${pct}%`;
+  $('hud-fill').style.width = vertical ? '100%' : `${pct}%`;
+  $('hud-fill').style.height = vertical ? `${pct}%` : '100%';
   $('hud-bar').setAttribute('aria-valuenow', String(pct));
   $('hud-combo').textContent = multiplier > 1 ? `${combo} ×${multiplier}` : String(combo);
   $('hud-combo').classList.toggle('hot', combo >= 5);

@@ -1,4 +1,4 @@
-const CACHE = 'rhythm-circles-v26';
+const CACHE = 'rhythm-circles-v27';
 const SHELL = [
   './',
   'index.html',
