@@ -1,6 +1,6 @@
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -578,6 +578,18 @@ function updateView() {
 
 const use3d = () => universe === 'depth' && playStyle === 'circles' && room3d.isReady() && ['countdown', 'playing', 'pause', 'ending', 'failing'].includes(state);
 
+function approachRing(s, now, r) {
+  if (playStyle !== 'circles' || s.heldBy !== undefined || s.bomb) return;
+  const approach = clamp((s.time - now) / noteLife, 0, 1);
+  ctx.save();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = `hsla(${s.hue}, 100%, ${palette.lum + 15}%, ${0.35 + 0.65 * (1 - approach)})`;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, r + 4 + approach * r * 1.8, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function noteLabel(s, r) {
   if (!s.hold && !s.bomb) return;
   ctx.save();
@@ -592,16 +604,10 @@ function noteLabel(s, r) {
 }
 
 function drawNoteMarks(s, now) {
-  const remaining = clamp(1 - (now - s.time) / noteLife, 0, 1);
+  approachRing(s, now, s.r);
   ctx.save();
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
-  if (s.heldBy === undefined && !s.bomb) {
-    ctx.strokeStyle = `hsl(${120 * remaining}, 95%, ${palette.lum + 10}%)`;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r + 6, -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
-    ctx.stroke();
-  }
   if (s.hold) {
     ctx.strokeStyle = palette.text;
     ctx.beginPath();
@@ -618,7 +624,6 @@ function drawFlatNote(s, now) {
     ctx.fillStyle = `hsla(${s.hue}, 90%, ${palette.lum}%, 0.35)`;
     ctx.fillRect(s.x - s.r * 0.35, tail, s.r * 0.7, Math.max(0, s.y - tail));
   }
-  const remaining = clamp(1 - (now - s.time) / noteLife, 0, 1);
   const sketch = universe === 'sketch';
   const r = s.r;
   ctx.save();
@@ -636,11 +641,7 @@ function drawFlatNote(s, now) {
     if (pass === 0) ctx.fill();
     ctx.stroke();
   }
-  if (playStyle === 'circles' && s.heldBy === undefined && !s.bomb) {
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
-    ctx.stroke();
-  }
+  approachRing(s, now, r);
   if (s.hold) {
     ctx.beginPath();
     ctx.arc(s.x, s.y, r + 12, -Math.PI / 2, -Math.PI / 2 + TAU * (s.progress || 0));
@@ -748,7 +749,7 @@ function runCountdown(ready = Promise.resolve()) {
           if (level.shuffle) playSegment(shuffleState.first);
           else if (introPending) {
             introPending = false;
-            clockBase = playStyle === 'lanes' ? Math.max(0, fallTime() + 0.4 - (chart[0]?.time ?? 0)) : 0;
+            clockBase = Math.max(0, (playStyle === 'lanes' ? fallTime() : noteLife) + 0.4 - (chart[0]?.time ?? 0));
             if (!clockBase) playAudio();
           } else if (elapsed >= clockBase) playAudio();
         }, 350);
@@ -896,7 +897,7 @@ function update(dt) {
     }
   }
   if (elapsed >= nextUniverseAt) switchUniverse();
-  const lead = playStyle === 'lanes' ? fallTime() : 0;
+  const lead = playStyle === 'lanes' ? fallTime() : noteLife;
   while (noteIndex < chart.length && chart[noteIndex].time - lead <= now) spawnNote(chart[noteIndex++]);
   const k = beatIndex(analysis.tempo, now);
   if (k !== lastBeatIndex) {
@@ -919,7 +920,7 @@ function update(dt) {
         award(s, s.grade, s.points + 3, 'MANTENIDO');
         if (state !== 'playing') return;
       }
-    } else if (now > s.time + (playStyle === 'lanes' ? LANE_WINDOW : noteLife)) {
+    } else if (now > s.time + LANE_WINDOW) {
       removeSphere(s);
       if (!s.bomb) miss(s, 'FALLO');
       if (state !== 'playing') return;
@@ -981,7 +982,7 @@ function hit(event) {
   if (!s) return;
   const reaction = songTime() - s.time;
   const lanes = playStyle === 'lanes';
-  if (lanes && Math.abs(reaction) > LANE_WINDOW) return;
+  if (Math.abs(reaction) > LANE_WINDOW) return;
   if (s.bomb) {
     removeSphere(s);
     score = Math.max(0, score - 1);
@@ -997,8 +998,8 @@ function hit(event) {
     damage(mode.drain * 1.5);
     return;
   }
-  const grade = lanes ? laneGrade(reaction) : judge(reaction, noteLife);
-  const points = lanes ? lanePoints(reaction) : pointsFor(reaction, noteLife);
+  const grade = laneGrade(reaction);
+  const points = lanePoints(reaction);
   if (s.hold) {
     s.heldBy = event.pointerId;
     s.grade = grade;
@@ -1664,14 +1665,7 @@ function drawNote(s, now) {
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, TAU);
   ctx.stroke();
-  if (playStyle === 'circles' && s.heldBy === undefined && !s.bomb) {
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = `hsl(${120 * remaining}, 95%, ${palette.lum + 10}%)`;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
-    ctx.stroke();
-  }
+  approachRing(s, now, r);
   ctx.fillStyle = palette.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

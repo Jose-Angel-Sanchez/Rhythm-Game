@@ -9,7 +9,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 ## Gameplay
 
 - Each song is decoded and analyzed when it loads (onset envelope, tempo and beat phase) to generate a chart: notes land on the strong beats of the song, so new songs get charts automatically.
-- Notes appear on the beat and score up to 10 points based on reaction time; a timer ring drains from green to red until the note is lost.
+- Circles appear ahead of their note with a closing approach ring; tapping when the ring meets the circle, exactly on the note, scores up to 10 points within a ±0.25 s window.
 - Hold notes must stay pressed until their ring fills. Up to 4 simultaneous touches are supported.
 - Red notes with an ✕ are bombs: touching one costs a point and breaks the combo.
 - Combos raise a fever multiplier (×2 from 15, ×3 from 30) with hit sounds, milestones and particles.
@@ -21,7 +21,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - The first 8 levels are classical piano pieces played at their natural tempo, with drums that build up and variations on each repeat; their notes are charted from the score itself (`piano-*.json`), so every circle lands on a played note; levels 9 to 16 use the original soundtrack.
 - Before each level you pick a difficulty: Easy (single notes, sparse), Normal (adds holds, up to 2 singles at once), Hard (holds, bombs, up to 4 singles) or Expert (fast singles and bombs, no holds). Hard and Expert are bought in the shop and multiply the points you earn; locked songs can be bought there too.
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
-- Two play styles: tap circles as they appear, or falling notes in four lanes with a forgiving ±0.25 s timing window.
+- Two play styles: circles with approach rings, or falling notes in four lanes. Both start with a lead-in so the first notes can be seen coming before the music begins.
 - Shuffle piano, rock and arcade jump to a new song every 30 seconds, cutting on a bar of the song tempo.
 - Charts authored in the admin editor replace the generated chart: `assets/charts/<level>.json` applies to every difficulty following its rules, and `assets/charts/<level>.<facil|normal|dificil|experto>.json` applies to one difficulty exactly as authored.
 - You can play any song stored on your device: it is analyzed in the browser to generate its chart.
