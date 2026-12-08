@@ -34,7 +34,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <div class="profile" id="profile" hidden>
-    <button class="profile-level" id="profile-open" type="button" aria-label="Editar perfil" aria-controls="profile-sheet">
+    <button class="profile-level" id="profile-open" type="button" aria-label="Editar perfil" aria-controls="settings-sheet">
       <img id="profile-avatar" alt="" hidden>
       <span id="profile-level">Nv 1</span>
     </button>
@@ -117,11 +117,25 @@
   <div class="page sheet" id="settings-sheet" hidden role="dialog" aria-labelledby="settings-sheet-title">
     <header class="page-head">
       <button class="sheet-close" type="button" aria-label="Volver"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
-      <h2 id="settings-sheet-title">Ajustes</h2>
+      <h2 id="settings-sheet-title">Perfil y ajustes</h2>
       
     </header>
     <div class="page-body">
-      <h3 class="section-head cyan">Audio</h3>
+      <h3 class="section-head cyan">Perfil</h3>
+      <div class="profile-edit">
+        <label class="avatar-pick">
+          <img id="profile-preview" alt="Foto de perfil">
+          <span>Cambiar foto</span>
+          <input type="file" id="avatar-input" accept="image/*" hidden>
+        </label>
+        <label class="field">
+          <span>Nombre de usuario</span>
+          <input id="name-input" maxlength="20" autocomplete="nickname" spellcheck="false">
+        </label>
+        <button class="btn primary" id="profile-save" type="button">Guardar perfil</button>
+      </div>
+      <p class="sheet-meta">Tu perfil se guarda en este dispositivo.</p>
+      <h3 class="section-head magenta">Audio</h3>
       <label class="setting-control" for="music-volume">
         <span>Volumen de música <output id="music-volume-value" for="music-volume">80%</output></span>
         <input id="music-volume" type="range" min="0" max="1" step="0.01" aria-label="Volumen de la música">
@@ -150,7 +164,7 @@
       <li>El anillo de color marca el tiempo que queda. Si se vacía, pierdes la nota y la música se apaga un instante.</li>
       <li>Cada fallo baja tu energía. Si se agota, o si la canción termina antes de llegar a la meta, pierdes el nivel.</li>
       <li>Mantén presionados los círculos con <b>MANTÉN</b> hasta llenar su anillo. Puedes usar hasta 4 dedos.</li>
-      <li>En Notas que caen puedes tocar cada tecla en cualquier momento mientras cae; entre más cerca de la base, más puntos.</li>
+      <li>Notas que caen sigue reglas tipo Piano Tiles: tienes 3 vidas, la canción se repite cada vez más rápido y tu puntaje depende del tiempo que aguantes. Puedes tocar cada tecla en cualquier momento mientras cae.</li>
       <li>De vez en cuando tu mascota cruza la pantalla: tócala para ganar puntos extra y energía. A veces también se sacrifica y recibe un fallo por ti.</li>
       <li>En Notas que caen, captura la nota de mantener y sigue presionando durante toda su longitud; no hace falta arrastrarla.</li>
       <li>Evita los círculos rojos con <b>✕</b>.</li>
@@ -174,26 +188,6 @@
     </div>
   </div>
 
-  <div class="page sheet" id="profile-sheet" hidden role="dialog" aria-labelledby="profile-sheet-title">
-    <header class="page-head">
-      <button class="sheet-close" type="button" aria-label="Volver"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
-      <h2 id="profile-sheet-title">Tu perfil</h2>
-      
-    </header>
-    <div class="page-body">
-      <p class="sheet-meta">Se guarda en este dispositivo.</p>
-      <label class="avatar-pick">
-        <img id="profile-preview" alt="Foto de perfil">
-        <span>Cambiar foto</span>
-        <input type="file" id="avatar-input" accept="image/*" hidden>
-      </label>
-      <label class="field">
-        <span>Nombre de usuario</span>
-        <input id="name-input" maxlength="20" autocomplete="nickname" spellcheck="false">
-      </label>
-      <button class="btn primary" id="profile-save" type="button">Guardar perfil</button>
-    </div>
-  </div>
 
   <div class="panel sheet dialog daily" id="daily" hidden role="dialog" aria-labelledby="daily-title">
     <h2 id="daily-title">Día 1</h2>
@@ -230,11 +224,9 @@
     </div>
     <div class="title-menu">
       <nav class="main-menu" aria-label="Menú principal">
-        <button class="menu-item" type="button" id="challenge-btn" aria-controls="challenge"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m12 13 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 15.3l2-.3Z"/></svg><span>Desafío diario</span><small class="menu-meta" class="gold" id="challenge-text">×2 pts</small></button>
+        <button class="menu-item" type="button" id="challenge-btn" aria-controls="challenge"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m12 13 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 15.3l2-.3Z"/></svg><span>Desafío diario</span><small class="menu-meta gold" id="challenge-text">×2 pts</small></button>
         <button class="menu-item" type="button" id="gift-btn" aria-controls="gift"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg><span id="gift-text">Recompensas</span><small class="menu-meta" id="gift-count"></small></button>
-        <button class="menu-item" type="button" data-open-shop aria-controls="shop"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span>Tienda</span></button>
         <button class="menu-item" type="button" id="achievements-btn" aria-controls="achievements"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>Logros</span><small class="menu-meta" id="achievements-text">0/11</small></button>
-        <button class="menu-item" type="button" data-open-settings aria-controls="settings-sheet"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span>Ajustes</span></button>
         <button class="menu-item" type="button" data-open-howto aria-controls="howto"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>Cómo jugar</span></button>
         <button class="menu-item" type="button" data-fullscreen-toggle><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span data-fullscreen-label>Pantalla completa</span></button>
       </nav>

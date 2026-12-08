@@ -23,7 +23,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Before each level you pick a difficulty: Easy (sparse single notes), Normal (adds holds, up to 2 notes at once), Hard (holds and bombs with at least 300 ms between generated notes) or Expert (faster notes and bombs, no holds). Falling notes stay on screen for a longer reaction window, and Hard and Expert multiply points.
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
 - All in-game sound effects are CC0 samples from Juhani Junkala's OpenGameArt collection.
-- Two play styles: tap circles as they appear, or tap falling notes in four lanes anywhere on screen before they pass the hit line; closer timing earns more points.
+- Two play styles: tap circles as they appear, or tap falling notes in four lanes anywhere on screen before they pass the hit line. Falling notes follow Piano Tiles style rules: three lives, the song loops faster on each lap, and the score grows with the time survived.
 - In landscape play, the score and energy gauges move to a vertical HUD at the left, leaving the falling-note lanes clear.
 - Shuffle piano, rock and arcade jump to a new song every 30 seconds, cutting on a bar of the song tempo.
 - Charts authored in the admin editor replace the generated chart: `assets/charts/<level>.json` applies to every difficulty following its rules, and `assets/charts/<level>.<facil|normal|dificil|experto>.json` applies to one difficulty exactly as authored.

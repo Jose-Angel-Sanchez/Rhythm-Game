@@ -120,7 +120,10 @@ let countdownTimer = null;
 let previewTimer = null;
 let genreFilter = 'all';
 let challengeRun = false;
-let circleSeq = 0;
+let laps = 0;
+let looping = false;
+let scoreCarry = 0;
+const endless = () => playStyle === 'lanes' && !level.shuffle;
 let lastFrame = performance.now();
 
 function loadSettings() {
@@ -458,6 +461,9 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   applyTheme();
   clearMuffle();
   audio.playbackRate = 1;
+  laps = 0;
+  looping = false;
+  scoreCarry = 0;
   spheres = [];
   particles = [];
   popups = [];
@@ -846,7 +852,7 @@ function drawLanes() {
 }
 
 function drawTile(s, now) {
-  const w = laneWidth() - 8;
+  let w = laneWidth() - 8;
   const h = Math.min(w * 1.25, (hitY() - HUD_SPACE) * 0.2);
   const held = s.heldBy !== undefined;
   let top = s.y - h / 2;
@@ -857,22 +863,58 @@ function drawTile(s, now) {
     top = Math.min(top, tail);
   }
   const bottom = s.y + h / 2;
-  const x = s.x - w / 2;
   const edge = s.bomb ? '#ff3b4e' : `hsl(${s.hue}, 100%, 62%)`;
   ctx.save();
-  const fill = ctx.createLinearGradient(0, top, 0, bottom);
-  fill.addColorStop(0, s.bomb ? 'rgba(80, 0, 10, 0.85)' : '#0b0d1c');
-  fill.addColorStop(1, s.bomb ? 'rgba(255, 40, 60, 0.85)' : `hsl(${s.hue}, 85%, ${held ? 52 : 26}%)`);
-  ctx.fillStyle = fill;
-  ctx.shadowColor = edge;
-  ctx.shadowBlur = held ? 26 : 12;
+  if (universe === 'depth') {
+    const k = 0.55 + 0.45 * clamp((s.y - HUD_SPACE) / (hitY() - HUD_SPACE), 0, 1);
+    w *= k;
+    ctx.globalAlpha = 0.5 + 0.5 * k;
+  }
+  const x = s.x - w / 2;
   ctx.beginPath();
-  ctx.roundRect(x, top, w, bottom - top, 6);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.roundRect(x, top, w, bottom - top, universe === 'minimal' ? 2 : 6);
+  if (universe === 'sketch') {
+    ctx.fillStyle = s.bomb ? 'rgba(255, 59, 78, 0.25)' : `hsla(${s.hue}, 90%, 60%, 0.22)`;
+    ctx.fill();
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 2; i += 1) {
+      const j = () => (Math.random() - 0.5) * 3;
+      ctx.beginPath();
+      ctx.moveTo(x + j(), top + j());
+      ctx.lineTo(x + w + j(), top + j());
+      ctx.lineTo(x + w + j(), bottom + j());
+      ctx.lineTo(x + j(), bottom + j());
+      ctx.closePath();
+      ctx.stroke();
+    }
+  } else if (universe === 'minimal') {
+    ctx.fillStyle = edge;
+    ctx.globalAlpha *= held ? 1 : 0.85;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  } else {
+    const fill = ctx.createLinearGradient(0, top, 0, bottom);
+    fill.addColorStop(0, s.bomb ? 'rgba(80, 0, 10, 0.85)' : universe === 'space' ? 'rgba(11, 13, 28, 0.3)' : '#0b0d1c');
+    fill.addColorStop(1, s.bomb ? 'rgba(255, 40, 60, 0.85)' : `hsla(${s.hue}, 85%, ${held ? 52 : 26}%, ${universe === 'space' ? 0.7 : 1})`);
+    ctx.fillStyle = fill;
+    ctx.shadowColor = edge;
+    ctx.shadowBlur = (held ? 26 : 12) * (universe === 'space' ? 1.8 : 1);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = universe === 'space' ? 1 : 2;
+    ctx.stroke();
+    if (universe === 'space') {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 3; i += 1) {
+        const t = (elapsed * 0.7 + i / 3 + s.lane * 0.17) % 1;
+        ctx.globalAlpha = Math.sin(t * Math.PI);
+        ctx.fillRect(x + w * ((i * 0.37 + 0.2) % 1), top + (bottom - top) * t, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
   ctx.fillStyle = edge;
   ctx.fillRect(x + 4, bottom - 5, w - 8, 3);
   if (s.hold && held) {
@@ -1009,7 +1051,6 @@ function spawnNote(note) {
     ...position,
     r,
     hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : level.hue + (Math.random() - 0.5) * 70,
-    seq: note.bomb || note.hold ? 0 : (circleSeq = (circleSeq % 9) + 1),
     born: songTime(),
     heldBy: undefined,
     progress: 0,
@@ -1091,16 +1132,13 @@ function catchPet() {
   nextPetAt = elapsed + 25 + Math.random() * 20;
   score += PET_BONUS_POINTS;
   progress.stats.petsCaught = (progress.stats.petsCaught || 0) + 1;
-  health = Math.min(1, health + 0.15);
+  if (!endless()) health = Math.min(1, health + 0.15);
   burst(p, 140, 26, 1.3);
   popup(p.x, p.y - p.r, `¡${petName()}! +${PET_BONUS_POINTS}`, 140, 22);
   flash = 0.5;
   flashHue = 140;
   updateHud();
-  if (!goalReached && score >= level.goal) {
-    goalReached = true;
-    banner('¡META SUPERADA!', 50, 1.6);
-  }
+  checkGoal();
 }
 
 function drawPets() {
@@ -1162,6 +1200,17 @@ function update(dt) {
       return;
     }
   }
+  if (looping) {
+    if (audio.paused) return;
+    looping = false;
+  }
+  if (endless() && !audio.paused && now >= 0) {
+    scoreCarry += dt * 10 * audio.playbackRate;
+    const whole = Math.floor(scoreCarry);
+    scoreCarry -= whole;
+    score += whole;
+    checkGoal();
+  }
   if (elapsed >= nextUniverseAt) switchUniverse();
   const lead = playStyle === 'lanes' ? fallTime() : CIRCLE_LEAD;
   while (noteIndex < chart.length && chart[noteIndex].time - lead <= now) spawnNote(chart[noteIndex++]);
@@ -1197,6 +1246,10 @@ function update(dt) {
     && chart.length && now > chart[chart.length - 1].time + 1.5;
   const customChartFinished = level.custom && noteIndex >= chart.length && spheres.length === 0
     && (!chart.length || now > chart[chart.length - 1].time + 1.5);
+  if (endless() && (chartFinished || audio.ended || (level.custom && customChartFinished && chart.length))) {
+    loopSong();
+    return;
+  }
   if ((!level.shuffle && chartFinished) || (audio.ended && (!level.custom || customChartFinished))) {
     const cleanCustomRun = level.custom && customChartFinished && hits > 0 && misses === 0;
     if (goalReached || cleanCustomRun) endLevel();
@@ -1204,6 +1257,18 @@ function update(dt) {
     return;
   }
   updateHud();
+}
+
+function loopSong() {
+  laps += 1;
+  noteIndex = 0;
+  spheres = [];
+  looping = true;
+  audio.playbackRate = Math.min(1.6, 1 + laps * 0.1);
+  audio.currentTime = 0;
+  resetMediaClock();
+  playAudio();
+  banner(`VUELTA ${laps + 1} · ×${audio.playbackRate.toFixed(1)}`, 190, 1.4);
 }
 
 function removeSphere(s) {
@@ -1317,13 +1382,13 @@ function award(s, grade, base, label) {
   if (grade === 'perfect' && use3d()) perfectPulse = 1;
   const multiplier = multiplierFor(combo);
   const points = base * multiplier;
-  health = Math.min(1, health + 0.03);
+  if (!endless()) health = Math.min(1, health + 0.03);
   if (filter && health >= 0.35) filter.frequency.setTargetAtTime(20000, audioContext.currentTime, 0.2);
-  score += points;
+  if (!endless()) score += points;
   if (grade === 'perfect') perfects += 1;
   const strong = grade === 'perfect';
   burst(s, s.hue, strong ? 22 : 12, strong ? 1.25 : 1);
-  popup(s.x, s.y - s.r - 6, `${label || GRADE_LABELS[grade]} +${points}`, strong ? 50 : s.hue, strong ? 22 : 18);
+  popup(s.x, s.y - s.r - 6, endless() ? label || GRADE_LABELS[grade] : `${label || GRADE_LABELS[grade]} +${points}`, strong ? 50 : s.hue, strong ? 22 : 18);
   if (combo % 10 === 0) {
     if (!reducedMotion.matches) cameraPunch = 1;
     banner(`COMBO ${combo}`, level.hue);
@@ -1332,12 +1397,15 @@ function award(s, grade, base, label) {
   }
   if (multiplier > multiplierFor(combo - 1)) banner(`FIEBRE ×${multiplier}`, 50, 1.4);
   updateHud();
-  if (!goalReached && score >= level.goal) {
-    goalReached = true;
-    banner('¡META SUPERADA!', 50, 1.6);
-    flash = 0.6;
-    flashHue = 50;
-  }
+  checkGoal();
+}
+
+function checkGoal() {
+  if (goalReached || score < level.goal) return;
+  goalReached = true;
+  banner('¡META SUPERADA!', 50, 1.6);
+  flash = 0.6;
+  flashHue = 50;
 }
 
 function miss(s, label) {
@@ -1362,17 +1430,21 @@ function damage(amount) {
     banner(`¡${petName()} TE PROTEGIÓ!`, 140, 1.3);
     return;
   }
-  health = Math.max(0, health - amount * drainFactor(progress.upgrades.battery));
+  // Piano Tiles rules in lanes: every miss costs one of three lives.
+  health = endless() ? Math.max(0, Math.round(health * 3 - 1) / 3) : Math.max(0, health - amount * drainFactor(progress.upgrades.battery));
   muffle();
   if (health <= 0 && state === 'playing' && !revived && progress.revives > 0) {
     revived = true;
     progress.revives -= 1;
     localRecords.saveProgress(progress);
-    health = 0.5;
+    health = endless() ? 1 / 3 : 0.5;
     banner('¡SEGUNDA OPORTUNIDAD!', 140, 1.4);
   }
   updateHud();
-  if (health <= 0 && state === 'playing') failLevel('Se agotó tu energía por fallar demasiadas notas.');
+  if (health > 0 || state !== 'playing') return;
+  if (!endless()) failLevel('Se agotó tu energía por fallar demasiadas notas.');
+  else if (goalReached) endLevel();
+  else failLevel('Fallaste 3 notas antes de llegar a la meta.');
 }
 
 function levelName() {
@@ -1892,7 +1964,7 @@ function toggleShop(open) {
   } else closeSheets();
 }
 
-const SHEETS = ['shop', 'howto', 'difficulty', 'gift', 'daily', 'profile-sheet', 'settings-sheet', 'achievements', 'challenge'];
+const SHEETS = ['shop', 'howto', 'difficulty', 'gift', 'daily', 'settings-sheet', 'achievements', 'challenge'];
 
 function openSheet(id) {
   for (const other of SHEETS) if (other !== id) conceal($(other));
@@ -2148,21 +2220,21 @@ function drawNote(s, now) {
   const hue = s.hue;
   const r = s.r * (0.7 + 0.3 * appear) * (1 + beatPulse * 0.06);
   ctx.globalAlpha = appear * (s.heldBy === undefined ? 1 - late * 0.6 : 1);
-  const glow = ctx.createRadialGradient(s.x, s.y, r * 0.1, s.x, s.y, r * 1.7);
-  glow.addColorStop(0, `hsla(${hue}, 95%, ${palette.lum}%, 0.9)`);
-  glow.addColorStop(0.55, `hsla(${hue}, 95%, ${palette.lum}%, 0.32)`);
-  glow.addColorStop(1, `hsla(${hue}, 95%, ${palette.lum}%, 0)`);
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(s.x, s.y, r * 1.7, 0, TAU);
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 12}%, 1)`;
+  const neon = `hsl(${hue}, 100%, 55%)`;
+  ctx.save();
+  ctx.shadowColor = neon;
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, TAU);
+  ctx.fillStyle = `hsla(${hue}, 100%, 55%, 0.5)`;
+  ctx.shadowBlur = 24;
+  ctx.fill();
+  ctx.shadowBlur = 8;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = neon;
   ctx.stroke();
+  ctx.restore();
   if (playStyle === 'circles' && s.heldBy === undefined && !s.bomb) {
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.strokeStyle = `hsl(${120 * remaining}, 95%, ${palette.lum + 10}%)`;
     ctx.beginPath();
@@ -2172,10 +2244,6 @@ function drawNote(s, now) {
   ctx.fillStyle = palette.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if (s.seq && playStyle === 'circles') {
-    ctx.font = `900 ${Math.round(r * 0.8)}px Orbitron, "Segoe UI", system-ui, sans-serif`;
-    ctx.fillText(String(s.seq), s.x, s.y + 1);
-  }
   if (s.bomb) {
     const k = r * 0.38;
     ctx.lineWidth = 5;
@@ -2497,7 +2565,7 @@ $('gift-btn').addEventListener('click', () => {
 $('profile-open').addEventListener('click', () => {
   $('name-input').value = profile.name;
   $('profile-preview').src = profile.avatar || 'icons/icon-192.png';
-  openSheet('profile-sheet');
+  openSheet('settings-sheet');
 });
 $('avatar-input').addEventListener('change', async () => {
   const file = $('avatar-input').files[0];
