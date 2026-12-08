@@ -2415,12 +2415,7 @@ body:not([data-screen="title"]):not([data-screen="select"]) .icon-btn.floating {
   }
 
   .title-screen > .mascot {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-    justify-self: center;
-    margin: 0;
-    width: clamp(36px, 12dvh, 64px);
+    display: none;
   }
 
   .title-screen .play-orb {
