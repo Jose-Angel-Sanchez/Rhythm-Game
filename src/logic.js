@@ -15,17 +15,21 @@ const TRACKS = [
   ['music6', 'Experto+', 5, 340, 800],
   ['music7', 'Maestro', 6, 290, 800],
   ['music8', 'Leyenda', 7, 255, 1050],
+  ['rock-volatile', 'Volatile Reaction', 4, 15, 950],
+  ['rock-hitman', 'Hitman', 5, 0, 1050],
+  ['arcade-pixel', 'Pixel Peeker Polka', 2, 120, 700],
+  ['arcade-monkeys', 'Monkeys Spinning Monkeys', 1, 60, 650],
 ];
 
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
   number: index + 1,
   id,
-  genre: id.startsWith('piano-') ? 'piano' : 'rock',
+  genre: id.startsWith('piano-') ? 'piano' : id.startsWith('arcade-') ? 'arcade' : 'rock',
   goal,
   difficulty,
   hue,
   tier,
-  price: index === 0 ? 0 : Math.round((1500 * 1.28 ** (index - 1)) / 100) * 100,
+  price: index === 0 ? 0 : Math.min(60000, Math.round((1500 * 1.28 ** (index - 1)) / 100) * 100),
   minPlayer: index === 0 ? 1 : 1 + Math.floor(index * 0.6),
   song: `assets/music/${id}`,
   tempo: period ? { period, phase: 0.5 % period } : null,

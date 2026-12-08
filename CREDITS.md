@@ -1,0 +1,11 @@
+# Credits
+
+## Music
+
+- "Volatile Reaction", "Hitman", "Pixel Peeker Polka - faster" and "Monkeys Spinning Monkeys" by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+- `piano-*` tracks: original synthesized arrangements of public domain works.
+- `music1` to `music8`: generated with Suno under its free plan, for demonstration only.
+
+## Sound effects
+
+- "The Essential Retro Video Game Sound Effects Collection [512 sounds]" by Juhani Junkala, released under CC0, https://opengameart.org/content/512-sound-effects-8-bit-style

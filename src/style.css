@@ -2085,3 +2085,19 @@ body.theme-bts {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.credits {
+  margin-top: 14px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.credits summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.credits a {
+  color: var(--text);
+}

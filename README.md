@@ -69,6 +69,8 @@ Uses the built-in Node.js test runner (Node 18 or newer), with no dependencies.
 
 ## Music notice
 
+See [CREDITS.md](CREDITS.md) for every song and sound effect with its license.
+
 Files `music1` to `music8` in `assets/music/` were generated with [Suno](https://suno.com/) under its free plan. They are provided for demonstration and personal use only. Do not redistribute them or use them in commercial projects.
 
 The `piano-*` files are synthesized piano arrangements of public domain works: Twinkle Twinkle Little Star (traditional), Ode to Joy and Für Elise (Beethoven), Minuet in G (Petzold), Greensleeves (traditional), Canon in D (Pachelbel), In the Hall of the Mountain King (Grieg) and Rondo alla Turca (Mozart).

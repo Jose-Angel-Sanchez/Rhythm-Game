@@ -223,21 +223,37 @@ function sweep(from, to, duration, type = 'sawtooth', gain = 0.08, delay = 0) {
   oscillator.stop(start + duration);
 }
 
-function drumroll() {
-  let t = 0;
-  for (let i = 0; i < 16; i++) {
-    tone(140 + i * 12, 0.05, 'square', 0.05 + i * 0.003, t);
-    t += Math.max(0.03, 0.11 - i * 0.006);
+const SAMPLES = {};
+['coin', 'fanfare', 'jackpot', 'combo', 'select', 'error'].forEach((name) => {
+  SAMPLES[name] = fetch(`assets/sfx/${name}.mp3`).then((response) => response.arrayBuffer()).catch(() => null);
+});
+
+async function sample(name, gain = 0.6, delay = 0) {
+  const c = sfx();
+  if (!c || settings.volume === 0) return;
+  let data = await SAMPLES[name];
+  if (!data) return;
+  if (data instanceof ArrayBuffer) {
+    data = await c.decodeAudioData(data.slice(0)).catch(() => null);
+    SAMPLES[name] = Promise.resolve(data);
+    if (!data) return;
   }
-  sweep(200, 900, 1.1, 'triangle', 0.05);
+  const source = c.createBufferSource();
+  const volume = c.createGain();
+  source.buffer = data;
+  volume.gain.value = gain * settings.volume;
+  source.connect(volume).connect(c.destination);
+  source.start(c.currentTime + delay);
+}
+
+function drumroll() {
+  [0, 0.3, 0.55, 0.75, 0.9, 1.02].forEach((delay) => sample('select', 0.45, delay));
 }
 
 function chestSound(multiplier) {
-  sweep(300, 2400, 0.35, 'sine', 0.1);
-  const notes = multiplier >= 3 ? [0, 4, 7, 12, 16, 19, 24, 28] : multiplier >= 1 ? [0, 4, 7, 12, 16] : [0, 7, 12];
-  notes.forEach((step, i) => tone(523.25 * 2 ** (step / 12), 0.35, 'triangle', 0.12, 0.1 + i * 0.08));
-  const clinks = multiplier >= 3 ? 24 : multiplier >= 1 ? 14 : 7;
-  for (let i = 0; i < clinks; i++) tone(1800 + Math.random() * 1600, 0.08, 'sine', 0.05, 0.2 + i * 0.05 + Math.random() * 0.03);
+  sample(multiplier >= 3 ? 'jackpot' : multiplier >= 1 ? 'fanfare' : 'combo', 0.7);
+  const coins = multiplier >= 3 ? 5 : multiplier >= 1 ? 3 : 1;
+  for (let i = 0; i < coins; i++) sample('coin', 0.55, 0.25 + i * 0.18);
 }
 
 function muffle() {
@@ -393,7 +409,7 @@ async function chartFor(l, a, options) {
 }
 
 function shuffleLevel(genre) {
-  return { number: 0, id: `shuffle-${genre}`, custom: true, shuffle: genre, difficulty: genre === 'piano' ? 'Shuffle piano' : 'Shuffle rock', hue: genre === 'piano' ? 210 : 340, tier: 3, goal: 1000, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
+  return { number: 0, id: `shuffle-${genre}`, custom: true, shuffle: genre, difficulty: `Shuffle ${genre}`, hue: { piano: 210, rock: 340, arcade: 120 }[genre], tier: 3, goal: 1000, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
 }
 
 async function prepareSegment() {
@@ -764,13 +780,14 @@ function award(s, grade, base, label) {
     banner(`COMBO ${combo}`, level.hue);
     flash = 0.6;
     flashHue = level.hue;
-    [0, 0.08, 0.16].forEach((delay, i) => tone(659.25 * 2 ** ([0, 4, 7][i] / 12), 0.25, 'triangle', 0.1, delay));
+    sample('combo', 0.5);
   }
   if (multiplier > multiplierFor(combo - 1)) banner(`FIEBRE ×${multiplier}`, 50, 1.4);
   updateHud();
   if (!goalReached && score >= level.goal) {
     goalReached = true;
     banner('¡META SUPERADA!', 50, 1.6);
+    sample('fanfare', 0.6);
     flash = 0.6;
     flashHue = 50;
   }
@@ -852,7 +869,7 @@ function endLevel() {
   for (const s of spheres) burst(s, s.hue, 10, 0.8);
   spheres = [];
   banner('¡NIVEL COMPLETADO!', level.hue, END_DURATION);
-  [0, 0.12, 0.24, 0.4].forEach((delay, i) => tone(523.25 * 2 ** ([0, 4, 7, 12][i] / 12), 0.4, 'triangle', 0.12, delay));
+  sample('fanfare', 0.7);
 }
 
 function updateEnding(dt) {
@@ -980,7 +997,7 @@ function chestPicker(box, label, near, base, onPicked) {
         if (!missed) return;
         near.hidden = false;
         near.textContent = missed.multiplier >= 3 ? 'El jackpot estaba en el cofre de al lado. Gana otro nivel y vuelve a intentarlo.' : 'El cofre épico estaba al lado. Gana otro nivel y vuelve a intentarlo.';
-        tone(196, 0.3, 'triangle', 0.08);
+        sample('error', 0.4);
       }, 1100);
     }, 1200);
   };
@@ -1065,7 +1082,7 @@ function spend(price) {
   progress.spent += price;
   localRecords.saveProgress(progress);
   renderProfile();
-  [0, 7, 12, 19].forEach((step, i) => tone(784 * 2 ** (step / 12), 0.18, 'triangle', 0.1, i * 0.06));
+  sample('coin', 0.6);
   return true;
 }
 
@@ -1175,7 +1192,8 @@ function checkDaily() {
     bank(dailyReward(streak));
     $('daily').hidden = true;
     $('scrim').hidden = true;
-    [0, 4, 7, 12].forEach((step, i) => tone(659.25 * 2 ** (step / 12), 0.25, 'triangle', 0.12, i * 0.08));
+    sample('coin', 0.6);
+    sample('combo', 0.5, 0.15);
     $('play-btn').focus();
   };
   $('daily-claim').focus();
