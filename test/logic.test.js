@@ -24,8 +24,10 @@ test('falling notes forgive small timing offsets', () => {
   assert.equal(laneGrade(0.05), 'perfect');
   assert.equal(laneGrade(-0.12), 'great');
   assert.equal(laneGrade(0.22), 'good');
-  assert.equal(lanePoints(0), 10);
-  assert.ok(lanePoints(0.2) < lanePoints(0.05));
+  assert.equal(lanePoints(0, 1.5), 10);
+  assert.ok(lanePoints(-0.2, 1.5) < lanePoints(-0.05, 1.5));
+  assert.equal(lanePoints(-1.5, 1.5), 1);
+  assert.ok(lanePoints(0.25, 1.5) > 0);
 });
 
 test('fall time follows the playable distance and difficulty speed', () => {

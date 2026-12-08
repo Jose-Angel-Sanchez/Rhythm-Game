@@ -69,8 +69,9 @@ export function laneGrade(offset) {
   return distance <= 0.16 ? 'great' : 'good';
 }
 
-export function lanePoints(offset) {
-  return Math.max(1, Math.round(10 * (1 - Math.abs(offset) / LANE_WINDOW)));
+export function lanePoints(offset, fallDuration = LANE_WINDOW) {
+  const duration = Math.max(LANE_WINDOW, fallDuration);
+  return Math.max(1, Math.round(10 * (1 - Math.min(1, Math.abs(offset) / duration))));
 }
 
 export const CHART_MODES = ['facil', 'normal', 'dificil', 'experto'];

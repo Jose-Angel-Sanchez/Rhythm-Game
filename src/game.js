@@ -946,7 +946,10 @@ function findSphere(x, y) {
   if (playStyle === 'lanes') {
     const lane = Math.min(LANES - 1, Math.max(0, Math.floor((x - laneLeft()) / laneWidth())));
     laneFlash[lane] = performance.now();
-    return spheres.filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane).sort((a, b) => a.time - b.time)[0] || null;
+    const now = songTime();
+    return spheres
+      .filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane && now >= s.time - fallTime() && now <= s.time + LANE_WINDOW)
+      .sort((a, b) => b.y - a.y)[0] || null;
   }
   let found = null;
   for (const s of spheres) {
@@ -985,7 +988,7 @@ function hit(event) {
   if (!s) return;
   const lanes = playStyle === 'lanes';
   const reaction = songTime() - s.time + (lanes ? 0 : CIRCLE_LEAD);
-  if (lanes && Math.abs(reaction) > LANE_WINDOW) return;
+  if (lanes && (songTime() < s.time - fallTime() || songTime() > s.time + LANE_WINDOW)) return;
   if (s.bomb) {
     removeSphere(s);
     score = Math.max(0, score - 1);
@@ -1002,7 +1005,7 @@ function hit(event) {
     return;
   }
   const grade = lanes ? laneGrade(reaction) : judge(reaction, noteLife);
-  const points = lanes ? lanePoints(reaction) : pointsFor(reaction, noteLife);
+  const points = lanes ? lanePoints(reaction, fallTime()) : pointsFor(reaction, noteLife);
   if (s.hold) {
     s.heldBy = event.pointerId;
     s.grade = grade;
