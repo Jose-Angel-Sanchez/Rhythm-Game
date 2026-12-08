@@ -14,7 +14,7 @@ const MAX_POINTERS = 4;
 const END_DURATION = 2.2;
 const SETTINGS_KEY = 'rhythmGameSettings';
 const GRADE_LABELS = { perfect: 'PERFECTO', great: 'GENIAL', good: 'BIEN' };
-const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"/></svg>';
+const LOCK_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><svgclass="lucide lucide-lock"xmlns="http://www.w3.org/2000/svg"width="24"height="24"viewBox="0 0 24 24"fill="none"stroke="currentColor"stroke-width="2"stroke-linecap="round"stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 
 const settings = loadSettings();
 const audio = new Audio();
@@ -66,6 +66,8 @@ let universe = 'classic';
 let nextUniverseAt = 20;
 const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
 const LANES = 4;
+const FRET_HUES = [130, 2, 50, 212];
+const laneFlash = new Array(LANES).fill(0);
 const SEGMENT = 30;
 const SHUFFLE_SEGMENTS = 6;
 const laneArea = () => Math.min(width - 24, 520);
@@ -573,6 +575,25 @@ function drawLanes() {
   const w = laneWidth();
   const y = hitY();
   ctx.save();
+  const board = ctx.createLinearGradient(0, HUD_SPACE, 0, height);
+  board.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  board.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+  ctx.fillStyle = board;
+  ctx.fillRect(left, HUD_SPACE, w * LANES, height - HUD_SPACE);
+  const beat = level.tempo || 0.5;
+  const travel = y - HUD_SPACE;
+  const spacing = travel * (beat / fallTime());
+  if (spacing > 12) {
+    ctx.strokeStyle = palette.text;
+    ctx.globalAlpha = 0.1;
+    ctx.lineWidth = 2;
+    for (let fy = y + ((songTime() / beat) % 1) * spacing - spacing; fy > HUD_SPACE; fy -= spacing) {
+      ctx.beginPath();
+      ctx.moveTo(left, fy);
+      ctx.lineTo(left + w * LANES, fy);
+      ctx.stroke();
+    }
+  }
   ctx.strokeStyle = palette.text;
   ctx.globalAlpha = 0.18;
   ctx.lineWidth = 1;
@@ -588,9 +609,19 @@ function drawLanes() {
   ctx.moveTo(left, y);
   ctx.lineTo(left + w * LANES, y);
   ctx.stroke();
+  const now = performance.now();
   for (let i = 0; i < LANES; i++) {
+    const hue = level.bts ? 275 : FRET_HUES[i];
+    const lit = Math.max(0, 1 - (now - laneFlash[i]) / 180);
+    const r = Math.min(30, w * 0.32);
+    ctx.globalAlpha = 0.35 + lit * 0.6;
+    ctx.fillStyle = `hsl(${hue}, 90%, ${30 + lit * 30}%)`;
     ctx.beginPath();
-    ctx.arc(laneX(i), y, Math.min(30, w * 0.32), 0, TAU);
+    ctx.arc(laneX(i), y, r * (1 + lit * 0.12), 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = `hsl(${hue}, 90%, 60%)`;
+    ctx.lineWidth = 4;
     ctx.stroke();
   }
   ctx.restore();
@@ -659,7 +690,7 @@ function spawnNote(note) {
     const lane = Math.min(LANES - 1, Math.floor(note.x * LANES));
     if (spheres.some((o) => !o.ambient && o.lane === lane && Math.abs(o.time - note.time) < 0.18)) return;
     if (!note.hold && !note.bomb && spheres.filter((o) => !o.ambient && !o.hold && !o.bomb && Math.abs(o.time - note.time) < 0.05).length >= Math.min(2, mode.maxSingles)) return;
-    spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : level.hue + (lane - 1.5) * 25, born: songTime(), heldBy: undefined, progress: 0 });
+    spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : FRET_HUES[lane], born: songTime(), heldBy: undefined, progress: 0 });
     return;
   }
   const singles = spheres.filter((s) => !s.ambient && !s.hold && !s.bomb).length;
@@ -797,6 +828,7 @@ function removeSphere(s) {
 function findSphere(x, y) {
   if (playStyle === 'lanes') {
     const lane = Math.min(LANES - 1, Math.max(0, Math.floor((x - laneLeft()) / laneWidth())));
+    laneFlash[lane] = performance.now();
     return spheres.filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane).sort((a, b) => a.time - b.time)[0] || null;
   }
   let found = null;

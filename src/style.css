@@ -2198,3 +2198,136 @@ body[data-skin="vapor"] {
     animation: fade-in 0.2s ease-out;
   }
 }
+
+svg.lucide.lucide {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+svg.lucide.solid {
+  fill: currentColor;
+}
+
+.mascot {
+  width: clamp(64px, 14dvh, 110px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+}
+
+.mascot-body {
+  fill: var(--accent);
+}
+
+.mascot-ear {
+  fill: var(--accent);
+  stroke: var(--on-accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.mascot-band {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.mascot-cup {
+  fill: var(--text);
+}
+
+.mascot-eye {
+  fill: var(--on-accent);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4s infinite;
+}
+
+.mascot-cheek {
+  fill: #ff7aa2;
+  opacity: 0.6;
+}
+
+.mascot-mouth {
+  fill: var(--on-accent);
+  stroke: var(--on-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.mascot[data-mood="idle"] .mascot-mouth,
+.mascot[data-mood="sad"] .mascot-mouth {
+  fill: none;
+}
+
+.mascot[data-mood="idle"] {
+  animation: mascot-bob 0.9s ease-in-out infinite alternate;
+}
+
+.mascot[data-mood="happy"] {
+  animation: mascot-jump 0.7s cubic-bezier(0.3, 0, 0.4, 1) infinite alternate;
+}
+
+.mascot[data-mood="sad"] {
+  animation: mascot-sway 2.4s ease-in-out infinite;
+  filter: saturate(0.5) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+}
+
+.panel .mascot {
+  display: block;
+  width: clamp(48px, 9dvh, 76px);
+  margin: 0 auto -4px;
+}
+
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@keyframes mascot-bob {
+  to { transform: translateY(-6px) rotate(-3deg); }
+}
+
+@keyframes mascot-jump {
+  to { transform: translateY(-14px) scale(1.04, 0.97); }
+}
+
+@keyframes mascot-sway {
+  50% { transform: rotate(-6deg) translateY(4px); }
+}
+
+h1,
+h2 {
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.btn.primary {
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent) 55%, color-mix(in srgb, var(--accent) 70%, #000));
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 4px 16px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.health span {
+  background: linear-gradient(90deg, #ff3b30, #ffd60a 50%, #34c759);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .mascot-eye {
+    animation: none;
+  }
+}
+
+.play-orb-core svg.lucide.solid {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
