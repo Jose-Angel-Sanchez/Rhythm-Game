@@ -1,4 +1,5 @@
 import localRecords from './localRecords.js';
+import * as room3d from './room3d.js';
 import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
@@ -14,7 +15,7 @@ const MAX_POINTERS = 4;
 const END_DURATION = 2.2;
 const SETTINGS_KEY = 'rhythmGameSettings';
 const GRADE_LABELS = { perfect: 'PERFECTO', great: 'GENIAL', good: 'BIEN' };
-const LOCK_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><svgclass="lucide lucide-lock"xmlns="http://www.w3.org/2000/svg"width="24"height="24"viewBox="0 0 24 24"fill="none"stroke="currentColor"stroke-width="2"stroke-linecap="round"stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+const LOCK_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 
 const settings = loadSettings();
 const audio = new Audio();
@@ -197,6 +198,31 @@ function sfx() {
   }
   if (sfxContext.state === 'suspended') sfxContext.resume().catch(() => {});
   return sfxContext;
+}
+
+function brokenString() {
+  const c = sfx();
+  if (!c || settings.volume === 0) return;
+  const start = c.currentTime;
+  const lowpass = c.createBiquadFilter();
+  const envelope = c.createGain();
+  lowpass.type = 'lowpass';
+  lowpass.frequency.setValueAtTime(2400, start);
+  lowpass.frequency.exponentialRampToValueAtTime(300, start + 0.4);
+  envelope.gain.setValueAtTime(0.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(0.09 * settings.volume, start + 0.006);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+  lowpass.connect(envelope).connect(c.destination);
+  for (const detune of [0, 14]) {
+    const string = c.createOscillator();
+    string.type = 'sawtooth';
+    string.detune.value = detune;
+    string.frequency.setValueAtTime(196, start);
+    string.frequency.exponentialRampToValueAtTime(58, start + 0.4);
+    string.connect(lowpass);
+    string.start(start);
+    string.stop(start + 0.45);
+  }
 }
 
 function tone(frequency, duration, type = 'sine', gain = 0.16, delay = 0) {
@@ -466,12 +492,12 @@ function switchUniverse() {
   const options = UNIVERSES.filter((u) => u.id !== universe);
   const next = options[Math.floor(Math.random() * options.length)];
   universe = next.id;
+  if (universe === 'depth') room3d.load();
   nextUniverseAt = elapsed + 20;
   flash = 0.8;
   flashHue = level.hue;
   shake = reducedMotion.matches ? 0 : 0.25;
   banner(`UNIVERSO ${next.name.toUpperCase()}`, level.hue, 1.1);
-  sample('select', 0.5);
 }
 
 function drawUniverse(dt) {
@@ -486,7 +512,7 @@ function drawUniverse(dt) {
       ctx.globalAlpha = Math.min(0.4, (1 - star.z) * 0.5);
       ctx.fillRect(width / 2 + star.x * k * width * 0.5, height / 2 + star.y * k * height * 0.5, k, k);
     }
-  } else if (universe === 'depth') {
+  } else if (universe === 'depth' && !use3d()) {
     ctx.globalAlpha = 0.25;
     ctx.strokeStyle = `hsl(${level.hue}, 80%, ${palette.lum}%)`;
     const horizon = height * 0.35;
@@ -517,7 +543,48 @@ function drawUniverse(dt) {
   ctx.restore();
 }
 
+const use3d = () => universe === 'depth' && playStyle === 'circles' && room3d.isReady() && ['countdown', 'playing', 'pause', 'ending', 'failing'].includes(state);
+
+function noteLabel(s, r) {
+  if (!s.hold && !s.bomb) return;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = palette.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 11px Inter, "Segoe UI", system-ui, sans-serif';
+  if (s.bomb) ctx.fillText('BOMBA', s.x, s.y + r + 14);
+  else ctx.fillText(s.heldBy === undefined ? 'MANTÉN' : `${Math.round((s.progress || 0) * 100)}%`, s.x, s.y);
+  ctx.restore();
+}
+
+function drawNoteMarks(s, now) {
+  const remaining = clamp(1 - (now - s.time) / noteLife, 0, 1);
+  ctx.save();
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  if (s.heldBy === undefined && !s.bomb) {
+    ctx.strokeStyle = `hsl(${120 * remaining}, 95%, ${palette.lum + 10}%)`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r + 6, -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
+    ctx.stroke();
+  }
+  if (s.hold) {
+    ctx.strokeStyle = palette.text;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r + 11, -Math.PI / 2, -Math.PI / 2 + TAU * (s.progress || 0));
+    ctx.stroke();
+  }
+  ctx.restore();
+  noteLabel(s, s.r);
+}
+
 function drawFlatNote(s, now) {
+  if (playStyle === 'lanes' && s.hold) {
+    const tail = Math.max(HUD_SPACE, laneY(s.holdEnd, now));
+    ctx.fillStyle = `hsla(${s.hue}, 90%, ${palette.lum}%, 0.35)`;
+    ctx.fillRect(s.x - s.r * 0.35, tail, s.r * 0.7, Math.max(0, s.y - tail));
+  }
   const remaining = clamp(1 - (now - s.time) / noteLife, 0, 1);
   const sketch = universe === 'sketch';
   const r = s.r;
@@ -556,10 +623,12 @@ function drawFlatNote(s, now) {
     ctx.stroke();
   }
   ctx.restore();
+  noteLabel(s, r);
 }
 
 function paintNote(s, now) {
-  if (universe === 'depth') {
+  if (use3d()) drawNoteMarks(s, now);
+  else if (universe === 'depth') {
     const k = 0.65 + 0.6 * (s.y / height);
     ctx.save();
     ctx.translate(s.x, s.y);
@@ -799,7 +868,6 @@ function update(dt) {
       s.progress = clamp((now - s.time) / (s.holdEnd - s.time), 0, 1);
       if (Math.floor(s.progress * 8) > (s.ticks || 0)) {
         s.ticks = Math.floor(s.progress * 8);
-        tone(520 + s.ticks * 60, 0.05, 'sine', 0.06);
         particles.push({ x: s.x, y: s.y - s.r, vx: (Math.random() - 0.5) * 80, vy: -120, life: 0.4, max: 0.4, hue: s.hue });
       }
       if (now >= s.holdEnd) {
@@ -879,7 +947,7 @@ function hit(event) {
     burst(s, 350, 20);
     popup(s.x, s.y - s.r, 'BOMBA -1', 350, 20);
     misses += 1;
-    tone(70, 0.35, 'square', 0.14);
+    brokenString();
     updateHud();
     damage(mode.drain * 1.5);
     return;
@@ -892,7 +960,6 @@ function hit(event) {
     s.points = points;
     s.ticks = 0;
     rings.push({ x: s.x, y: s.y, r: s.r, life: 0.3, max: 0.3, hue: s.hue });
-    tone(660, 0.08, 'triangle', 0.12);
     return;
   }
   removeSphere(s);
@@ -922,21 +989,16 @@ function award(s, grade, base, label) {
   const strong = grade === 'perfect';
   burst(s, s.hue, strong ? 22 : 12, strong ? 1.25 : 1);
   popup(s.x, s.y - s.r - 6, `${label || GRADE_LABELS[grade]} +${points}`, strong ? 50 : s.hue, strong ? 22 : 18);
-  const step = combo % 12;
-  tone(523.25 * 2 ** (step / 12), 0.1, 'triangle', 0.13);
-  if (strong) tone(1046.5 * 2 ** (step / 12), 0.12, 'sine', 0.07);
   if (combo % 10 === 0) {
     banner(`COMBO ${combo}`, level.hue);
     flash = 0.6;
     flashHue = level.hue;
-    sample('combo', 0.5);
   }
   if (multiplier > multiplierFor(combo - 1)) banner(`FIEBRE ×${multiplier}`, 50, 1.4);
   updateHud();
   if (!goalReached && score >= level.goal) {
     goalReached = true;
     banner('¡META SUPERADA!', 50, 1.6);
-    sample('fanfare', 0.6);
     flash = 0.6;
     flashHue = 50;
   }
@@ -947,7 +1009,7 @@ function miss(s, label) {
   if (combo >= 10) banner('COMBO PERDIDO', 0, 0.8);
   combo = 0;
   popup(s.x, s.y - s.r, label, 0, 16);
-  tone(130, 0.14, 'sawtooth', 0.05);
+  brokenString();
   updateHud();
   damage(mode.drain);
 }
@@ -1579,6 +1641,7 @@ function drawNote(s, now) {
     ctx.moveTo(s.x + k, s.y - k);
     ctx.lineTo(s.x - k, s.y + k);
     ctx.stroke();
+    noteLabel(s, r);
   } else if (s.hold) {
     ctx.lineWidth = 7;
     ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum + 20}%, 0.25)`;
@@ -1671,8 +1734,13 @@ function render(dt) {
     const magnitude = 28 * shake;
     ctx.translate((Math.random() - 0.5) * magnitude, (Math.random() - 0.5) * magnitude);
   }
-  ctx.fillStyle = palette.bg;
-  ctx.fillRect(-30, -30, width + 60, height + 60);
+  const in3d = use3d();
+  if (in3d) ctx.clearRect(-30, -30, width + 60, height + 60);
+  else {
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(-30, -30, width + 60, height + 60);
+  }
+  room3d.update(in3d, in3d ? spheres.filter((n) => !n.ambient) : [], state === 'playing' ? dt : 0, width, height, level ? level.hue : 200);
   const fever = (state === 'playing' || state === 'ending') && multiplierFor(combo) > 1;
   const hue = state === 'select' || !inMenu() ? (fever ? (elapsed * 60) % 360 : (inMenu() ? LEVELS[selectedLevel - 1].hue : level.hue)) : 262;
   const cx = width / 2;

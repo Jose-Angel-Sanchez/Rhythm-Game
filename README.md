@@ -26,7 +26,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Charts authored in the admin editor (`assets/charts/<level>.json`) replace the generated chart for that song.
 - You can play any song stored on your device: it is analyzed in the browser to generate its chart.
 - After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up. Unopened chests are saved under Rewards on the title screen.
-- The shop sells color themes (Sunset, Ocean, Forest, Gold, Vaporwave). During a level the visual universe shifts every 20 seconds between classic, space, 3D depth, sketch and minimal styles.
+- The shop sells color themes (Sunset, Ocean, Forest, Gold, Vaporwave). During a level the visual universe shifts every 20 seconds between classic, space, 3D, sketch and minimal styles; in the 3D universe the notes become balls bouncing inside a three.js room. Only a miss makes a sound during play: the music muffles and a string snaps.
 - Lucide icons, two mascots (Beat and Nota) that react on the title, results and game over screens, and a Guitar Hero inspired stage: colored fret lanes that light up on touch, beat lines scrolling down the highway and a red to green energy meter.
 - A player profile (name and photo) is stored locally in a versioned format ready to sync with a future online account.
 - Best times, stars, points, volume and theme are saved in the browser.
