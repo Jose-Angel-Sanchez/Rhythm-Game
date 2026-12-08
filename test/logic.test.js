@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneGrade, lanePoints, chartFromAuthored } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneGrade, lanePoints, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
   assert.equal(LEVELS.length, 20);
@@ -36,6 +36,12 @@ test('authored charts keep timing and respect difficulty rules', () => {
   const easy = chartFromAuthored(notes, chartOptions(LEVELS[12], MODES[0]));
   assert.deepEqual(easy.map((n) => [n.time, n.hold, n.bomb]), [[1, false, false], [2, false, false]]);
   assert.ok(LEVELS.every((l) => ['piano', 'rock', 'arcade'].includes(l.genre)));
+});
+
+test('shop themes start free and grow in price', () => {
+  assert.equal(SKINS[0].price, 0);
+  assert.ok(SKINS.slice(1).every((skin, i) => skin.price > SKINS[i].price && skin.minPlayer >= SKINS[i].minPlayer));
+  assert.equal(new Set(UNIVERSES.map((u) => u.id)).size, UNIVERSES.length);
 });
 
 test('difficulties follow their note rules', () => {

@@ -1,5 +1,5 @@
 import localRecords from './localRecords.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -62,6 +62,9 @@ let customLevel = null;
 let goalReached = false;
 let playStyle = 'circles';
 let shuffleState = null;
+let universe = 'classic';
+let nextUniverseAt = 20;
+const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
 const LANES = 4;
 const SEGMENT = 30;
 const SHUFFLE_SEGMENTS = 6;
@@ -113,6 +116,7 @@ function saveSettings() {
 function applyTheme() {
   const light = settings.theme === 'light';
   document.body.classList.toggle('theme-light', light);
+  document.body.dataset.skin = progress.skin || 'default';
   document.body.classList.toggle('theme-dark', !light);
   document.querySelector('meta[name="theme-color"]').content = light ? '#f2f2f7' : '#000000';
   document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
@@ -354,6 +358,8 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   level = custom || LEVELS[number - 1];
   if (!custom) selectedLevel = number;
   playStyle = progress.style === 'lanes' ? 'lanes' : 'circles';
+  universe = 'classic';
+  nextUniverseAt = 20;
   shuffleState = null;
   modeIndex = clamp(chosenMode, 0, MODES.length - 1);
   mode = MODES[modeIndex];
@@ -451,6 +457,115 @@ function playSegment(segment) {
   else audio.addEventListener('loadedmetadata', begin, { once: true });
   banner(segment.level.difficulty.toUpperCase(), segment.level.hue, 1.3);
   shuffleState.next = shuffleState.count < SHUFFLE_SEGMENTS ? prepareSegment() : null;
+}
+
+function switchUniverse() {
+  const options = UNIVERSES.filter((u) => u.id !== universe);
+  const next = options[Math.floor(Math.random() * options.length)];
+  universe = next.id;
+  nextUniverseAt = elapsed + 20;
+  flash = 0.8;
+  flashHue = level.hue;
+  shake = reducedMotion.matches ? 0 : 0.25;
+  banner(`UNIVERSO ${next.name.toUpperCase()}`, level.hue, 1.1);
+  sample('select', 0.5);
+}
+
+function drawUniverse(dt) {
+  if (inMenu() || universe === 'classic' || universe === 'minimal') return;
+  ctx.save();
+  if (universe === 'space') {
+    ctx.fillStyle = palette.text;
+    for (const star of stars) {
+      star.z -= dt * 0.22;
+      if (star.z <= 0.05) star.z = 1;
+      const k = 1 / star.z;
+      ctx.globalAlpha = Math.min(0.4, (1 - star.z) * 0.5);
+      ctx.fillRect(width / 2 + star.x * k * width * 0.5, height / 2 + star.y * k * height * 0.5, k, k);
+    }
+  } else if (universe === 'depth') {
+    ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = `hsl(${level.hue}, 80%, ${palette.lum}%)`;
+    const horizon = height * 0.35;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(width / 2, horizon);
+      ctx.lineTo(width / 2 + i * width * 0.18, height);
+      ctx.stroke();
+    }
+    const offset = (elapsed * 0.6) % 1;
+    for (let j = 0; j < 10; j++) {
+      const y = horizon + (height - horizon) * ((j + offset) / 10) ** 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+  } else if (universe === 'sketch') {
+    ctx.globalAlpha = 0.12;
+    ctx.strokeStyle = palette.text;
+    for (let y = 40; y < height; y += 28) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y + Math.sin(y) * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawFlatNote(s, now) {
+  const remaining = clamp(1 - (now - s.time) / noteLife, 0, 1);
+  const sketch = universe === 'sketch';
+  const r = s.r;
+  ctx.save();
+  ctx.lineWidth = sketch ? 2 : 4;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = s.bomb ? '#ff453a' : palette.text;
+  ctx.fillStyle = s.bomb ? 'rgba(255, 69, 58, 0.25)' : `hsla(${s.hue}, 80%, ${palette.lum}%, ${sketch ? 0.15 : 0.9})`;
+  for (let pass = 0; pass < (sketch ? 2 : 1); pass++) {
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i++) {
+      const angle = (i / 24) * TAU;
+      const jitter = sketch ? Math.sin(i * 7.3 + pass * 2 + s.time * 13) * 2.5 : 0;
+      ctx.lineTo(s.x + Math.cos(angle) * (r + jitter), s.y + Math.sin(angle) * (r + jitter));
+    }
+    if (pass === 0) ctx.fill();
+    ctx.stroke();
+  }
+  if (playStyle === 'circles' && s.heldBy === undefined && !s.bomb) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
+    ctx.stroke();
+  }
+  if (s.hold) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r + 12, -Math.PI / 2, -Math.PI / 2 + TAU * (s.progress || 0));
+    ctx.stroke();
+  }
+  if (s.bomb) {
+    const k = r * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(s.x - k, s.y - k);
+    ctx.lineTo(s.x + k, s.y + k);
+    ctx.moveTo(s.x + k, s.y - k);
+    ctx.lineTo(s.x - k, s.y + k);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function paintNote(s, now) {
+  if (universe === 'depth') {
+    const k = 0.65 + 0.6 * (s.y / height);
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.scale(k, k);
+    ctx.translate(-s.x, -s.y);
+    drawNote(s, now);
+    ctx.restore();
+  } else if (universe === 'sketch' || universe === 'minimal') drawFlatNote(s, now);
+  else drawNote(s, now);
 }
 
 function drawLanes() {
@@ -635,6 +750,7 @@ function update(dt) {
       return;
     }
   }
+  if (elapsed >= nextUniverseAt) switchUniverse();
   const lead = playStyle === 'lanes' ? fallTime() : 0;
   while (noteIndex < chart.length && chart[noteIndex].time - lead <= now) spawnNote(chart[noteIndex++]);
   const k = beatIndex(analysis.tempo, now);
@@ -1106,7 +1222,28 @@ function buyMode(index) {
   if (!$('difficulty').hidden) renderModes();
 }
 
+function buySkin(id) {
+  const skin = SKINS.find((item) => item.id === id);
+  if (!skin) return;
+  if (!progress.skins.includes(id)) {
+    if (!canBuy(skin) || !spend(skin.price)) return;
+    progress.skins.push(id);
+  }
+  progress.skin = id;
+  localRecords.saveProgress(progress);
+  applyTheme();
+  renderShop();
+}
+
 function renderShop() {
+  $('shop-skins').innerHTML = SKINS.map((skin) => {
+    const owned = progress.skins.includes(skin.id);
+    const active = progress.skin === skin.id;
+    return `<div class="shop-item skin-item" data-preview="${skin.id}">
+      <div><strong>${skin.name}</strong><small>${active ? 'En uso' : owned ? 'Tuyo' : 'Cambia los colores del juego'}</small></div>
+      <button class="btn primary" type="button" data-buy-skin="${skin.id}" ${active || (!owned && !canBuy(skin)) ? 'disabled' : ''}>${active ? 'En uso' : owned ? 'Usar' : priceText(skin)}</button>
+    </div>`;
+  }).join('');
   $('shop-balance').textContent = `${fmt(balance())} pts disponibles`;
   $('shop-upgrades').innerHTML = MODES.map((m, i) => {
     if (i < 2) return '';
@@ -1521,12 +1658,13 @@ function render(dt) {
     ctx.stroke();
   }
   const now = state === 'title' || state === 'select' ? 0 : songTime();
+  drawUniverse(dt);
   if (playStyle === 'lanes' && !inMenu() && ['playing', 'countdown', 'pause', 'ending', 'failing'].includes(state)) drawLanes();
   for (const s of spheres) {
     if (s.ambient) drawAmbient(s);
   }
   for (let i = spheres.length - 1; i >= 0; i--) {
-    if (!spheres[i].ambient) drawNote(spheres[i], now);
+    if (!spheres[i].ambient) paintNote(spheres[i], now);
   }
   if (state === 'title') drawVisualizer();
   drawEffects(dt);
@@ -1608,6 +1746,7 @@ $('shop').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.buyMode) buyMode(Number(button.dataset.buyMode));
+  else if (button.dataset.buySkin) buySkin(button.dataset.buySkin);
   else if (button.dataset.buyLevel) buyLevel(LEVELS[Number(button.dataset.buyLevel) - 1]);
 });
 $('pause-btn').addEventListener('click', pause);

@@ -75,6 +75,23 @@ export function chartFromAuthored(notes, options) {
     });
 }
 
+export const SKINS = [
+  { id: 'default', name: 'Noche', price: 0, minPlayer: 1 },
+  { id: 'sunset', name: 'Atardecer', price: 4000, minPlayer: 2 },
+  { id: 'ocean', name: 'Océano', price: 8000, minPlayer: 3 },
+  { id: 'forest', name: 'Bosque', price: 12000, minPlayer: 4 },
+  { id: 'gold', name: 'Oro', price: 25000, minPlayer: 6 },
+  { id: 'vapor', name: 'Vaporwave', price: 40000, minPlayer: 8 },
+];
+
+export const UNIVERSES = [
+  { id: 'classic', name: 'Clásico' },
+  { id: 'space', name: 'Espacial' },
+  { id: 'depth', name: '3D' },
+  { id: 'sketch', name: 'Boceto' },
+  { id: 'minimal', name: 'Minimalista' },
+];
+
 export const FREE_CHEST_MS = 10 * 60 * 1000;
 
 export function streakBonus(wins) {

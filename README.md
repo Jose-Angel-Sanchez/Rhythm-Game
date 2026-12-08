@@ -22,10 +22,11 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Before each level you pick a difficulty: Easy (single notes, sparse), Normal (adds holds, up to 2 singles at once), Hard (holds, bombs, up to 4 singles) or Expert (fast singles and bombs, no holds). Hard and Expert are bought in the shop and multiply the points you earn; locked songs can be bought there too.
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
 - Two play styles: tap circles as they appear, or falling notes in four lanes with a forgiving ±0.25 s timing window.
-- Shuffle piano and Shuffle rock jump to a new song every 30 seconds, cutting on a bar of the song tempo.
+- Shuffle piano, rock and arcade jump to a new song every 30 seconds, cutting on a bar of the song tempo.
 - Charts authored in the admin editor (`assets/charts/<level>.json`) replace the generated chart for that song.
 - You can play any song stored on your device: it is analyzed in the browser to generate its chart.
 - After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up. Unopened chests are saved under Rewards on the title screen.
+- The shop sells color themes (Sunset, Ocean, Forest, Gold, Vaporwave). During a level the visual universe shifts every 20 seconds between classic, space, 3D depth, sketch and minimal styles.
 - A player profile (name and photo) is stored locally in a versioned format ready to sync with a future online account.
 - Best times, stars, points, volume and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
