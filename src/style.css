@@ -2051,3 +2051,7 @@ body.theme-bts {
 .profile {
   position: relative;
 }
+
+.panel:not(.sheet) {
+  position: relative;
+}
