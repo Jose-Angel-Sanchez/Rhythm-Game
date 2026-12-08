@@ -2,7 +2,8 @@
 
 ## Music
 
-- "Volatile Reaction", "Hitman", "Pixel Peeker Polka - faster" and "Monkeys Spinning Monkeys" by Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+- "Rock City Ransom" and "Downtown Destruction" by Ragnar Random, from the Rock Music Pack on OpenGameArt (https://opengameart.org/content/rock-music), CC0.
+- "Boss Fight" and "Stage 2" by Juhani Junkala, from Chiptune Adventures on OpenGameArt (https://opengameart.org/node/74001), CC0.
 - `piano-*` tracks: original synthesized arrangements of public domain works.
 - `music1` to `music8`: generated with Suno under its free plan, for demonstration only.
 

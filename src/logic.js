@@ -15,10 +15,10 @@ const TRACKS = [
   ['music6', 'Experto+', 5, 340, 800],
   ['music7', 'Maestro', 6, 290, 800],
   ['music8', 'Leyenda', 7, 255, 1050],
-  ['rock-volatile', 'Volatile Reaction', 4, 15, 950],
-  ['rock-hitman', 'Hitman', 5, 0, 1050],
-  ['arcade-pixel', 'Pixel Peeker Polka', 2, 120, 700],
-  ['arcade-monkeys', 'Monkeys Spinning Monkeys', 1, 60, 650],
+  ['rock-ransom', 'Rock City Ransom', 4, 15, 950],
+  ['rock-downtown', 'Downtown Destruction', 5, 0, 1050],
+  ['arcade-boss', 'Boss Fight', 2, 120, 700],
+  ['arcade-stage', 'Stage 2', 1, 60, 650],
 ];
 
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
