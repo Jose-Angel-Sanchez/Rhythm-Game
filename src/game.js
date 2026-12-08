@@ -97,7 +97,7 @@ const laneLeft = () => isHudLandscape()
   : (width - laneArea()) / 2;
 const laneWidth = () => laneArea() / LANES;
 const laneX = (lane) => laneLeft() + laneWidth() * (lane + 0.5);
-const hitY = () => height - Math.max(90, height * 0.16);
+const hitY = () => height - 36;
 const fallTime = () => laneFallTime(hitY() - HUD_SPACE, height, mode.life);
 const laneY = (time, now) => hitY() - ((time - now) / fallTime()) * (hitY() - HUD_SPACE);
 let pendingChest = 0;
@@ -772,9 +772,9 @@ function drawLanes() {
   ctx.save();
   for (let i = 0; i < LANES; i++) {
     ctx.fillStyle = palette.light ? `rgba(16, 19, 42, ${i % 2 ? 0.05 : 0.09})` : `rgba(140, 160, 255, ${i % 2 ? 0.03 : 0.06})`;
-    ctx.fillRect(left + i * w, top, w, y - top);
+    ctx.fillRect(left + i * w, top, w, height - top);
   }
-  const beat = level.tempo || 0.5;
+  const beat = level.tempo?.period || 0.5;
   const spacing = (y - top) * (beat / fallTime());
   if (spacing > 12) {
     ctx.strokeStyle = palette.text;
@@ -793,39 +793,20 @@ function drawLanes() {
   for (let i = 0; i <= LANES; i++) {
     ctx.beginPath();
     ctx.moveTo(left + i * w, top);
-    ctx.lineTo(left + i * w, y);
+    ctx.lineTo(left + i * w, height);
     ctx.stroke();
   }
   const now = performance.now();
-  const keyTop = y + 6;
-  const keyH = Math.max(40, height - keyTop - 8);
   for (let i = 0; i < LANES; i++) {
-    const hue = level.bts ? 275 : FRET_HUES[i];
-    const lit = Math.max(0, 1 - (now - laneFlash[i]) / 180);
-    const kx = left + i * w + 2;
-    const grad = ctx.createLinearGradient(0, keyTop, 0, keyTop + keyH);
-    grad.addColorStop(0, lit ? `hsl(${hue}, 95%, ${70 - lit * 15}%)` : '#f3f6ff');
-    grad.addColorStop(1, lit ? `hsl(${hue}, 95%, 40%)` : '#a9b1d4');
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(kx, keyTop, w - 4, keyH, [0, 0, 8, 8]);
-    ctx.fill();
+    const lit = Math.max(0, 1 - (now - laneFlash[i]) / 160);
+    if (!lit) continue;
+    const glow = ctx.createLinearGradient(0, top, 0, height);
+    glow.addColorStop(0, `hsla(${level.bts ? 275 : FRET_HUES[i]}, 100%, 60%, 0)`);
+    glow.addColorStop(1, `hsla(${level.bts ? 275 : FRET_HUES[i]}, 100%, 60%, ${lit * 0.22})`);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = `hsl(${hue}, 95%, 58%)`;
-    ctx.fillRect(kx, keyTop, w - 4, 4);
+    ctx.fillStyle = glow;
+    ctx.fillRect(left + i * w, top, w, height - top);
   }
-  ctx.fillStyle = '#05060f';
-  for (const i of [1, 2]) ctx.fillRect(left + i * w - w * 0.16, keyTop, w * 0.32, keyH * 0.55);
-  ctx.globalAlpha = 1;
-  ctx.shadowColor = palette.light ? '#0067e6' : '#22e6ff';
-  ctx.shadowBlur = 14;
-  ctx.strokeStyle = ctx.shadowColor;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(left, y);
-  ctx.lineTo(left + w * LANES, y);
-  ctx.stroke();
   ctx.restore();
 }
 
@@ -938,24 +919,35 @@ function resume() {
   runCountdown();
 }
 
+function playBounds() {
+  const side = isHudLandscape() && !inMenu();
+  return { left: side ? LANDSCAPE_PLAYFIELD_LEFT : 0, right: width - (side ? LANDSCAPE_PLAYFIELD_RIGHT : 0), top: topBound(), bottom: height };
+}
+
+const noteRadius = () => clamp(Math.sqrt(width * height) * 0.042, 20, 36);
+
 function notePosition(nx, ny, r) {
-  const left = r + 24;
-  const top = topBound() + r + 16;
+  const b = playBounds();
+  const left = b.left + r + 16;
+  const top = b.top + r + 16;
   return {
-    x: left + nx * Math.max(1, width - left * 2),
-    y: top + ny * Math.max(1, height - top - r - 28),
+    x: left + nx * Math.max(1, b.right - r - 16 - left),
+    y: top + ny * Math.max(1, b.bottom - r - 28 - top),
   };
 }
 
 function spawnNote(note) {
-  const small = Math.min(width, height) < 600;
-  const r = small ? 28 : 36;
+  const r = noteRadius();
   if (playStyle === 'lanes') {
     let lane = Math.min(LANES - 1, Math.floor(note.x * LANES));
     if (lane === lastLane) lane = (lane + 1 + Math.floor(Math.random() * (LANES - 1))) % LANES;
-    const blocked = (l) => spheres.some((o) => !o.ambient && o.lane === l && (Math.abs(o.time - note.time) < 0.18 || (o.hold && note.time < o.holdEnd + 0.2)));
+    const near = (o, l) => Math.abs(o.lane - l) <= 1;
+    const blocked = (l) => spheres.some((o) => !o.ambient && (
+      (o.lane === l && Math.abs(o.time - note.time) < 0.18)
+      || (o.hold && near(o, l) && note.time < o.holdEnd + 0.2)
+      || (note.hold && near(o, l) && o.time > note.time - 0.1 && o.time < note.holdEnd + 0.2)));
     if (blocked(lane)) {
-      const free = [0, 1, 2, 3].filter((l) => !blocked(l));
+      const free = Array.from({ length: LANES }, (_, l) => l).filter((l) => !blocked(l));
       if (!free.length) return;
       lane = free[Math.floor(Math.random() * free.length)];
     }
@@ -1213,11 +1205,11 @@ function burst(s, hue, count = 14, speedScale = 1) {
 }
 
 function popup(x, y, text, hue, size = 18) {
-  popups.push({ x, y, text, hue, size, life: 0.8, max: 0.8 });
+  popups.push({ x, y, text, hue, size: size * 0.85, life: 0.5, max: 0.5 });
 }
 
 function banner(text, hue, duration = 1.1) {
-  banners.push({ text, hue, life: duration, max: duration });
+  banners.push({ text, hue, life: duration * 0.55, max: duration * 0.55 });
 }
 
 function hit(event) {
@@ -2140,7 +2132,7 @@ function drawEffects(dt) {
     }
     const t = 1 - p.life / p.max;
     p.y -= 50 * dt;
-    ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.8);
+    ctx.globalAlpha = Math.min(0.7, (p.life / p.max) * 1.6);
     ctx.font = `900 ${Math.round(p.size * (t < 0.15 ? 0.6 + t * 2.7 : 1))}px Orbitron, "Segoe UI", system-ui, sans-serif`;
     ctx.fillStyle = p.hue === 0 ? (palette.light ? '#5f5b78' : '#9b97b8') : `hsl(${p.hue}, 100%, ${palette.lum + 8}%)`;
     ctx.fillText(p.text, p.x, p.y);
@@ -2154,8 +2146,8 @@ function drawEffects(dt) {
     }
     const t = 1 - b.life / b.max;
     const scale = t < 0.2 ? 0.5 + (t / 0.2) * 0.6 : 1.1 - Math.min(0.1, (t - 0.2) * 0.5);
-    ctx.globalAlpha = Math.min(1, (b.life / b.max) * 3);
-    ctx.font = `900 italic ${Math.round(Math.min(width * 0.09, 64) * scale)}px Orbitron, "Segoe UI", system-ui, sans-serif`;
+    ctx.globalAlpha = Math.min(0.5, (b.life / b.max) * 2);
+    ctx.font = `900 italic ${Math.round(Math.min(width * 0.07, 46) * scale)}px Orbitron, "Segoe UI", system-ui, sans-serif`;
     ctx.fillStyle = b.hue === 0 ? (palette.light ? '#5f5b78' : '#9b97b8') : `hsl(${b.hue}, 100%, ${palette.lum + 10}%)`;
     ctx.shadowColor = `hsla(${b.hue}, 100%, 60%, 0.8)`;
     ctx.shadowBlur = 24;
