@@ -41,10 +41,11 @@ function getProgress() {
       mode: Number.isInteger(saved.mode) ? saved.mode : 1,
       wins: Number(saved.wins) || 0,
       freeAt: Number(saved.freeAt) || 0,
+      style: saved.style === 'lanes' ? 'lanes' : 'circles',
       chests: Array.isArray(saved.chests) ? saved.chests.filter(Number.isFinite) : [],
     };
   } catch {
-    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0, mode: 1, wins: 0, freeAt: 0, chests: [] };
+    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0, mode: 1, wins: 0, freeAt: 0, chests: [], style: 'circles' };
   }
 }
 

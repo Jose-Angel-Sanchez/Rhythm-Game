@@ -100,6 +100,10 @@
     <button class="sheet-close" id="difficulty-close" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     <h2 id="difficulty-title">Dificultad</h2>
     <p class="sheet-meta" id="difficulty-meta"></p>
+    <div class="style-toggle" role="radiogroup" aria-label="Modo de juego">
+      <button type="button" role="radio" data-style="circles">Círculos</button>
+      <button type="button" role="radio" data-style="lanes">Notas que caen</button>
+    </div>
     <div class="mode-list" id="mode-list"></div>
   </div>
 
@@ -186,6 +190,10 @@
       Jugar con tu música
     </label>
     <input type="file" id="own-song" accept="audio/*" hidden>
+    <div class="shuffle-row">
+      <button class="own-song" type="button" data-shuffle="piano">Shuffle piano</button>
+      <button class="own-song" type="button" data-shuffle="rock">Shuffle rock</button>
+    </div>
   </section>
 
   <section class="screen" data-screen="countdown" hidden aria-live="assertive">

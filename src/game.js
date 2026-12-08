@@ -1,5 +1,5 @@
 import localRecords from './localRecords.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -60,6 +60,18 @@ let health = 1;
 let failReason = '';
 let customLevel = null;
 let goalReached = false;
+let playStyle = 'circles';
+let shuffleState = null;
+const LANES = 4;
+const SEGMENT = 30;
+const SHUFFLE_SEGMENTS = 6;
+const laneArea = () => Math.min(width - 24, 520);
+const laneLeft = () => (width - laneArea()) / 2;
+const laneWidth = () => laneArea() / LANES;
+const laneX = (lane) => laneLeft() + laneWidth() * (lane + 0.5);
+const hitY = () => height - Math.max(90, height * 0.16);
+const fallTime = () => 1.7 * mode.life;
+const laneY = (time, now) => hitY() - ((time - now) / fallTime()) * (hitY() - HUD_SPACE);
 let pendingChest = 0;
 let profile = localRecords.getProfile();
 let dailyAfterHowto = false;
@@ -325,6 +337,8 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   clearTimeout(previewTimer);
   level = custom || LEVELS[number - 1];
   if (!custom) selectedLevel = number;
+  playStyle = progress.style === 'lanes' ? 'lanes' : 'circles';
+  shuffleState = null;
   modeIndex = clamp(chosenMode, 0, MODES.length - 1);
   mode = MODES[modeIndex];
   noteLife = noteLife * mode.life;
@@ -353,7 +367,7 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   beatPulse = 0;
   activePointers.clear();
   audio.pause();
-  loadSong(custom ? custom.src : songPath(level));
+  if (!level.shuffle) loadSong(custom ? custom.src : songPath(level));
   audio.loop = false;
   audio.currentTime = 0;
   audio.volume = settings.volume;
@@ -361,18 +375,94 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   ensureAudioGraph();
   sfx();
   updateHud();
-  const sheetRequest = level.tempo ? fetch(`${level.song}.json`).then((response) => response.json()).catch(() => null) : Promise.resolve(null);
-  const ready = Promise.all([analyzeSong(currentSong), sheetRequest]).then(([result, sheet]) => {
+  const ready = level.shuffle ? startShuffle() : analyzeSong(currentSong).then(async (result) => {
     analysis = result || fallbackAnalysis();
     if (level.tempo) analysis = { ...analysis, tempo: level.tempo };
-    const options = chartOptions(level, mode);
-    chart = sheet
-      ? chartFromNotes(sheet.notes, analysis.tempo, options)
-      : buildChart(analysis.envelope, analysis.hopSeconds, analysis.tempo, options, analysis.duration);
+    chart = await chartFor(level, analysis, chartOptions(level, mode));
     if (level.custom) level.goal = customGoal(chart, analysis.duration);
     updateHud();
   });
   runCountdown(ready);
+}
+
+async function chartFor(l, a, options) {
+  const authored = l.custom ? null : await fetch(`assets/charts/${l.id}.json`).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+  if (authored?.notes?.length) return chartFromAuthored(authored.notes, options);
+  const sheet = l.tempo ? await fetch(`${l.song}.json`).then((response) => response.json()).catch(() => null) : null;
+  return sheet ? chartFromNotes(sheet.notes, a.tempo, options) : buildChart(a.envelope, a.hopSeconds, a.tempo, options, a.duration);
+}
+
+function shuffleLevel(genre) {
+  return { number: 0, id: `shuffle-${genre}`, custom: true, shuffle: genre, difficulty: genre === 'piano' ? 'Shuffle piano' : 'Shuffle rock', hue: genre === 'piano' ? 210 : 340, tier: 3, goal: 1000, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
+}
+
+async function prepareSegment() {
+  const pool = LEVELS.filter((l) => l.genre === level.shuffle && l !== shuffleState.current?.level);
+  const l = pool[Math.floor(Math.random() * pool.length)];
+  const src = songPath(l);
+  const base = (await analyzeSong(src)) || fallbackAnalysis();
+  const a = l.tempo ? { ...base, tempo: l.tempo } : base;
+  const full = await chartFor(l, a, chartOptions(l, mode));
+  const bar = a.tempo.period * 4;
+  const span = Math.max(0, (a.duration || 120) - SEGMENT - 2);
+  const start = a.tempo.phase + Math.floor((Math.random() * span) / bar) * bar;
+  return { level: l, src, analysis: a, start, end: start + SEGMENT, chart: full.filter((n) => n.time >= start + 0.4 && n.time < start + SEGMENT - 0.5) };
+}
+
+async function startShuffle() {
+  shuffleState = { count: 0, current: null, next: null, switching: false };
+  shuffleState.first = await prepareSegment();
+  analysis = shuffleState.first.analysis;
+  updateHud();
+}
+
+function playSegment(segment) {
+  if (!shuffleState || (state !== 'playing' && state !== 'countdown')) return;
+  shuffleState.current = segment;
+  shuffleState.count += 1;
+  shuffleState.switching = false;
+  analysis = segment.analysis;
+  chart = segment.chart;
+  noteIndex = 0;
+  spheres = [];
+  level.hue = segment.level.hue;
+  loadSong(segment.src);
+  const begin = () => {
+    audio.currentTime = segment.start;
+    playAudio();
+  };
+  if (audio.readyState >= 1) begin();
+  else audio.addEventListener('loadedmetadata', begin, { once: true });
+  banner(segment.level.difficulty.toUpperCase(), segment.level.hue, 1.3);
+  shuffleState.next = shuffleState.count < SHUFFLE_SEGMENTS ? prepareSegment() : null;
+}
+
+function drawLanes() {
+  const left = laneLeft();
+  const w = laneWidth();
+  const y = hitY();
+  ctx.save();
+  ctx.strokeStyle = palette.text;
+  ctx.globalAlpha = 0.18;
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= LANES; i++) {
+    ctx.beginPath();
+    ctx.moveTo(left + i * w, HUD_SPACE);
+    ctx.lineTo(left + i * w, height);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(left, y);
+  ctx.lineTo(left + w * LANES, y);
+  ctx.stroke();
+  for (let i = 0; i < LANES; i++) {
+    ctx.beginPath();
+    ctx.arc(laneX(i), y, Math.min(30, w * 0.32), 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function runCountdown(ready = Promise.resolve()) {
@@ -390,7 +480,8 @@ function runCountdown(ready = Promise.resolve()) {
         countdownTimer = setTimeout(() => {
           if (state !== 'countdown') return;
           show('playing');
-          playAudio();
+          if (level.shuffle) playSegment(shuffleState.first);
+          else playAudio();
         }, 350);
       });
       return;
@@ -433,6 +524,13 @@ function notePosition(nx, ny, r) {
 function spawnNote(note) {
   const small = Math.min(width, height) < 600;
   const r = small ? 28 : 36;
+  if (playStyle === 'lanes') {
+    const lane = Math.min(LANES - 1, Math.floor(note.x * LANES));
+    if (spheres.some((o) => !o.ambient && o.lane === lane && Math.abs(o.time - note.time) < 0.18)) return;
+    if (!note.hold && !note.bomb && spheres.filter((o) => !o.ambient && !o.hold && !o.bomb && Math.abs(o.time - note.time) < 0.05).length >= Math.min(2, mode.maxSingles)) return;
+    spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : level.hue + (lane - 1.5) * 25, born: songTime(), heldBy: undefined, progress: 0 });
+    return;
+  }
   const singles = spheres.filter((s) => !s.ambient && !s.hold && !s.bomb).length;
   if (!note.hold && !note.bomb && singles >= mode.maxSingles) return;
   let nx = note.x;
@@ -506,13 +604,33 @@ function ambient(dt) {
 function update(dt) {
   elapsed += dt;
   const now = songTime();
-  while (noteIndex < chart.length && chart[noteIndex].time <= now) spawnNote(chart[noteIndex++]);
+  if (level.shuffle) {
+    if (shuffleState.switching || audio.paused || audio.readyState < 2) return;
+    if (now >= shuffleState.current.end) {
+      if (!shuffleState.next) {
+        if (goalReached) endLevel();
+        else failLevel('El shuffle terminó antes de llegar a la meta.');
+        return;
+      }
+      shuffleState.switching = true;
+      audio.pause();
+      spheres = [];
+      shuffleState.next.then(playSegment);
+      return;
+    }
+  }
+  const lead = playStyle === 'lanes' ? fallTime() : 0;
+  while (noteIndex < chart.length && chart[noteIndex].time - lead <= now) spawnNote(chart[noteIndex++]);
   const k = beatIndex(analysis.tempo, now);
   if (k !== lastBeatIndex) {
     lastBeatIndex = k;
     beatPulse = 1;
   }
   for (const s of [...spheres]) {
+    if (playStyle === 'lanes') {
+      s.x = laneX(s.lane);
+      s.y = s.heldBy !== undefined ? hitY() : laneY(s.time, now);
+    }
     if (s.heldBy !== undefined) {
       s.progress = clamp((now - s.time) / (s.holdEnd - s.time), 0, 1);
       if (Math.floor(s.progress * 8) > (s.ticks || 0)) {
@@ -525,13 +643,13 @@ function update(dt) {
         award(s, s.grade, s.points + 3, 'MANTENIDO');
         if (state !== 'playing') return;
       }
-    } else if (now > s.time + noteLife) {
+    } else if (now > s.time + (playStyle === 'lanes' ? LANE_WINDOW : noteLife)) {
       removeSphere(s);
       if (!s.bomb) miss(s, 'FALLO');
       if (state !== 'playing') return;
     }
   }
-  if ((noteIndex >= chart.length && spheres.length === 0 && chart.length && now > chart[chart.length - 1].time + 1.5) || audio.ended) {
+  if (!level.shuffle && (noteIndex >= chart.length && spheres.length === 0 && chart.length && now > chart[chart.length - 1].time + 1.5) || audio.ended) {
     if (goalReached) endLevel();
     else failLevel('La canción terminó antes de llegar a la meta.');
     return;
@@ -545,6 +663,10 @@ function removeSphere(s) {
 }
 
 function findSphere(x, y) {
+  if (playStyle === 'lanes') {
+    const lane = Math.min(LANES - 1, Math.max(0, Math.floor((x - laneLeft()) / laneWidth())));
+    return spheres.filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane).sort((a, b) => a.time - b.time)[0] || null;
+  }
   let found = null;
   for (const s of spheres) {
     if (s.ambient || s.heldBy !== undefined) continue;
@@ -580,6 +702,8 @@ function hit(event) {
   const s = findSphere(event.clientX, event.clientY);
   if (!s) return;
   const reaction = songTime() - s.time;
+  const lanes = playStyle === 'lanes';
+  if (lanes && Math.abs(reaction) > LANE_WINDOW) return;
   if (s.bomb) {
     removeSphere(s);
     score = Math.max(0, score - 1);
@@ -595,8 +719,8 @@ function hit(event) {
     damage(mode.drain * 1.5);
     return;
   }
-  const grade = judge(reaction, noteLife);
-  const points = pointsFor(reaction, noteLife);
+  const grade = lanes ? laneGrade(reaction) : judge(reaction, noteLife);
+  const points = lanes ? lanePoints(reaction) : pointsFor(reaction, noteLife);
   if (s.hold) {
     s.heldBy = event.pointerId;
     s.grade = grade;
@@ -1021,6 +1145,7 @@ function openDifficulty(custom = null) {
 }
 
 function renderModes() {
+  document.querySelectorAll('[data-style]').forEach((button) => button.setAttribute('aria-checked', String((progress.style || 'circles') === button.dataset.style)));
   $('mode-list').innerHTML = MODES.map((m, i) => {
     const owned = i < 2 + progress.spawn;
     return `<button class="mode${owned ? '' : ' locked'}${i === progress.mode ? ' last' : ''}" type="button" data-mode="${i}">
@@ -1220,6 +1345,11 @@ function drawAmbient(s) {
 }
 
 function drawNote(s, now) {
+  if (playStyle === 'lanes' && s.hold) {
+    const tail = Math.max(HUD_SPACE, laneY(s.holdEnd, now));
+    ctx.fillStyle = `hsla(${s.hue}, 90%, ${palette.lum}%, 0.35)`;
+    ctx.fillRect(s.x - s.r * 0.35, tail, s.r * 0.7, Math.max(0, s.y - tail));
+  }
   const remaining = clamp(1 - (now - s.time) / noteLife, 0, 1);
   const appear = clamp((now - s.born) / 0.12, 0, 1);
   const late = 1 - remaining;
@@ -1239,7 +1369,7 @@ function drawNote(s, now) {
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, TAU);
   ctx.stroke();
-  if (s.heldBy === undefined && !s.bomb) {
+  if (playStyle === 'circles' && s.heldBy === undefined && !s.bomb) {
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
     ctx.strokeStyle = `hsl(${120 * remaining}, 95%, ${palette.lum + 10}%)`;
@@ -1373,6 +1503,7 @@ function render(dt) {
     ctx.stroke();
   }
   const now = state === 'title' || state === 'select' ? 0 : songTime();
+  if (playStyle === 'lanes' && !inMenu() && ['playing', 'countdown', 'pause', 'ending', 'failing'].includes(state)) drawLanes();
   for (const s of spheres) {
     if (s.ambient) drawAmbient(s);
   }
@@ -1482,6 +1613,15 @@ $('mode-list').addEventListener('click', (event) => {
   closeSheets();
   startLevel(selectedLevel, index, pendingCustom);
 });
+document.querySelectorAll('[data-style]').forEach((button) => button.addEventListener('click', () => {
+  progress.style = button.dataset.style;
+  localRecords.saveProgress(progress);
+  renderModes();
+}));
+document.querySelectorAll('[data-shuffle]').forEach((button) => button.addEventListener('click', () => {
+  unlockAudio();
+  openDifficulty(shuffleLevel(button.dataset.shuffle));
+}));
 $('own-song').addEventListener('change', () => {
   const file = $('own-song').files[0];
   if (!file) return;

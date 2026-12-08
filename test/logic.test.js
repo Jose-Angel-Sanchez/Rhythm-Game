@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneGrade, lanePoints, chartFromAuthored } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
   assert.equal(LEVELS.length, 16);
@@ -18,6 +18,24 @@ test('spawn upgrade adds notes without changing the song tempo', () => {
   assert.ok(boosted.minGap < base.minGap);
   assert.ok(boosted.subdivision >= base.subdivision);
   assert.equal(boosted.tempo, base.tempo);
+});
+
+test('falling notes forgive small timing offsets', () => {
+  assert.equal(laneGrade(0.05), 'perfect');
+  assert.equal(laneGrade(-0.12), 'great');
+  assert.equal(laneGrade(0.22), 'good');
+  assert.equal(lanePoints(0), 10);
+  assert.ok(lanePoints(0.2) < lanePoints(0.05));
+});
+
+test('authored charts keep timing and respect difficulty rules', () => {
+  const notes = [{ t: 2, type: 'hold', len: 1 }, { t: 1, type: 'tap' }, { t: 3, type: 'bomb' }];
+  const hard = chartFromAuthored(notes, chartOptions(LEVELS[12], MODES[2]));
+  assert.deepEqual(hard.map((n) => n.time), [1, 2, 3]);
+  assert.equal(hard[1].holdEnd, 3);
+  const easy = chartFromAuthored(notes, chartOptions(LEVELS[12], MODES[0]));
+  assert.deepEqual(easy.map((n) => [n.time, n.hold, n.bomb]), [[1, false, false], [2, false, false]]);
+  assert.ok(LEVELS.every((l) => ['piano', 'rock'].includes(l.genre)));
 });
 
 test('difficulties follow their note rules', () => {

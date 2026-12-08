@@ -20,6 +20,7 @@ const TRACKS = [
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
   number: index + 1,
   id,
+  genre: id.startsWith('piano-') ? 'piano' : 'rock',
   goal,
   difficulty,
   hue,
@@ -39,6 +40,36 @@ export const MODES = [
   { name: 'Difícil', boost: 2, gap: 1, life: 0.95, reward: 2, drain: 0.055, holds: true, bombs: true, maxSingles: 4, price: 15000, minPlayer: 5 },
   { name: 'Experto', boost: 3, gap: 1, life: 0.75, reward: 3, drain: 0.065, holds: false, bombs: true, maxSingles: 6, price: 45000, minPlayer: 10 },
 ];
+
+export const LANE_WINDOW = 0.25;
+
+export function laneGrade(offset) {
+  const distance = Math.abs(offset);
+  if (distance <= 0.09) return 'perfect';
+  return distance <= 0.16 ? 'great' : 'good';
+}
+
+export function lanePoints(offset) {
+  return Math.max(1, Math.round(10 * (1 - Math.abs(offset) / LANE_WINDOW)));
+}
+
+export function chartFromAuthored(notes, options) {
+  const { holdEvery = 0, bombEvery = 0, seed = 7 } = options;
+  const random = seeded(seed);
+  let x = 0.5;
+  let y = 0.5;
+  return notes
+    .filter((note) => Number.isFinite(note.t) && (note.type !== 'bomb' || bombEvery))
+    .sort((a, b) => a.t - b.t)
+    .map((note) => {
+      const angle = random() * Math.PI * 2;
+      const jump = 0.18 + random() * 0.22;
+      x = Math.min(0.9, Math.max(0.1, x + Math.cos(angle) * jump));
+      y = Math.min(0.9, Math.max(0.1, y + Math.sin(angle) * jump));
+      const hold = note.type === 'hold' && holdEvery > 0;
+      return { time: note.t, x, y, hold, bomb: note.type === 'bomb', ...(hold ? { holdEnd: note.t + Math.max(0.3, note.len || 0.5) } : {}) };
+    });
+}
 
 export const FREE_CHEST_MS = 10 * 60 * 1000;
 

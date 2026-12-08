@@ -2055,3 +2055,33 @@ body.theme-bts {
 .panel:not(.sheet) {
   position: relative;
 }
+
+.style-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.style-toggle button {
+  padding: 10px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.style-toggle [aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.shuffle-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
