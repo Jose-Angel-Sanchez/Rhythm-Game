@@ -58,6 +58,11 @@ export const MODES = [
 
 export const LANE_WINDOW = 0.25;
 
+export function laneFallTime(distance, viewportHeight, difficultyLife) {
+  const pixelsPerSecond = Math.max(180, viewportHeight / (2 * difficultyLife));
+  return Math.max(0.45, distance / pixelsPerSecond);
+}
+
 export function laneGrade(offset) {
   const distance = Math.abs(offset);
   if (distance <= 0.09) return 'perfect';

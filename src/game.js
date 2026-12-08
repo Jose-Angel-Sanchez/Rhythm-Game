@@ -1,6 +1,6 @@
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -80,7 +80,7 @@ const laneLeft = () => (width - laneArea()) / 2;
 const laneWidth = () => laneArea() / LANES;
 const laneX = (lane) => laneLeft() + laneWidth() * (lane + 0.5);
 const hitY = () => height - Math.max(90, height * 0.16);
-const fallTime = () => 1.7 * mode.life;
+const fallTime = () => laneFallTime(hitY() - HUD_SPACE, height, mode.life);
 const laneY = (time, now) => hitY() - ((time - now) / fallTime()) * (hitY() - HUD_SPACE);
 let pendingChest = 0;
 let profile = localRecords.getProfile();

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneGrade, lanePoints, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneGrade, lanePoints, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
   assert.equal(LEVELS.length, 31);
@@ -26,6 +26,14 @@ test('falling notes forgive small timing offsets', () => {
   assert.equal(laneGrade(0.22), 'good');
   assert.equal(lanePoints(0), 10);
   assert.ok(lanePoints(0.2) < lanePoints(0.05));
+});
+
+test('fall time follows the playable distance and difficulty speed', () => {
+  const portrait = laneFallTime(600, 800, MODES[1].life);
+  const landscape = laneFallTime(300, 800, MODES[1].life);
+  assert.equal(portrait, landscape * 2);
+  assert.ok(laneFallTime(60, 300, MODES[3].life) >= 0.45);
+  assert.ok(laneFallTime(500, 800, MODES[3].life) < laneFallTime(500, 800, MODES[0].life));
 });
 
 test('authored charts keep timing and respect difficulty rules', () => {
