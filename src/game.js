@@ -78,8 +78,12 @@ const laneFlash = new Array(LANES).fill(0);
 const SEGMENT = 30;
 const SHUFFLE_SEGMENTS = 6;
 const isHudLandscape = () => width > height && height <= 560;
-const laneArea = () => Math.min(width - (isHudLandscape() ? 112 : 24), 520);
-const laneLeft = () => (isHudLandscape() ? 88 : (width - laneArea()) / 2);
+const LANDSCAPE_PLAYFIELD_LEFT = 92;
+const LANDSCAPE_PLAYFIELD_RIGHT = 20;
+const laneArea = () => Math.min(width - (isHudLandscape() ? LANDSCAPE_PLAYFIELD_LEFT + LANDSCAPE_PLAYFIELD_RIGHT : 24), 520);
+const laneLeft = () => isHudLandscape()
+  ? LANDSCAPE_PLAYFIELD_LEFT + (width - LANDSCAPE_PLAYFIELD_LEFT - LANDSCAPE_PLAYFIELD_RIGHT - laneArea()) / 2
+  : (width - laneArea()) / 2;
 const laneWidth = () => laneArea() / LANES;
 const laneX = (lane) => laneLeft() + laneWidth() * (lane + 0.5);
 const hitY = () => height - Math.max(90, height * 0.16);
