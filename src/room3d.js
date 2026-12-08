@@ -16,6 +16,7 @@ let halfX = 4;
 let size = { width: 0, height: 0 };
 const balls = new Map();
 let clock = 0;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export const isReady = () => Boolean(renderer);
 
@@ -135,7 +136,7 @@ function bounce(body, key, speed, min, max) {
   }
 }
 
-export function update(active, notes, dt, width, height, hue) {
+export function update(active, notes, dt, width, height, hue, effects = {}) {
   if (!renderer) return;
   renderer.domElement.hidden = !active;
   if (!active) {
@@ -144,15 +145,22 @@ export function update(active, notes, dt, width, height, hue) {
   }
   resize(width, height);
   roomMaterial.color.set(`hsl(${Math.round(hue)}, 80%, 60%)`);
+  const { beatPulse = 0, combo = 0, shake = 0, perfectPulse = 0, reducedMotion = false } = effects;
   const live = new Set(notes);
   for (const [note, body] of balls) if (!live.has(note)) remove(note, body);
   clock += dt;
-  camera.position.set(Math.sin(clock * 0.35) * 1.4, Math.sin(clock * 0.23) * 0.7, Math.sin(clock * 0.17) * 0.8);
+  const motion = reducedMotion ? 0 : 1;
+  const shakeX = motion ? (Math.random() - 0.5) * shake * 0.12 : 0;
+  const shakeY = motion ? (Math.random() - 0.5) * shake * 0.08 : 0;
+  camera.position.set(Math.sin(clock * 0.16) * 1.1 * motion + shakeX, Math.sin(clock * 0.11) * 0.55 * motion + shakeY, Math.sin(clock * 0.08) * 0.55 * motion);
   camera.lookAt(0, 0, (ROOM_NEAR + ROOM_FAR) / 2);
-  camera.rotateZ(Math.sin(clock * 0.2) * 0.05);
+  const rotation = clamp(Math.sin(clock * 0.12) * 0.012 * motion + Math.min(combo, 50) * 0.0007 * motion, -Math.PI / 45, Math.PI / 45);
+  camera.rotateZ(rotation);
+  camera.zoom = clamp(1 + beatPulse * 0.035 * motion + perfectPulse * 0.075 * motion, 0.95, 1.08);
+  camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   const projected = new THREE.Vector3();
-  const focal = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  const focal = (height * camera.zoom) / (2 * Math.tan((camera.fov * Math.PI) / 360));
   for (const note of notes) {
     const body = balls.get(note) || spawn(note, width, height);
     if (note.heldBy === undefined) {

@@ -94,6 +94,7 @@ let elapsed = 0;
 let lastBeatIndex = null;
 let beatPulse = 0;
 let shake = 0;
+let perfectPulse = 0;
 let flash = 0;
 let flashHue = 350;
 let endTime = 0;
@@ -592,19 +593,41 @@ function drawUniverse(dt) {
   ctx.restore();
 }
 
+function drawScreenOverlays(hue, fever) {
+  const reach = Math.max(width, height) * 0.76;
+  const vignette = ctx.createRadialGradient(width / 2, height / 2, reach * 0.2, width / 2, height / 2, reach);
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(1, palette.light ? 'rgba(0, 0, 0, 0.18)' : 'rgba(0, 0, 0, 0.42)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, width, height);
+  if (fever && beatPulse > 0 && !reducedMotion.matches) {
+    const glow = ctx.createRadialGradient(width / 2, height / 2, reach * 0.35, width / 2, height / 2, reach);
+    glow.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    glow.addColorStop(1, `hsla(${hue}, 100%, 60%, ${beatPulse * 0.26})`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+  }
+}
+
 let view = new DOMMatrix();
 
 function updateView() {
-  const live = universe !== 'classic' && !use3d() && !reducedMotion.matches && ['countdown', 'playing', 'pause', 'ending', 'failing'].includes(state);
-  if (!live) {
+  const active = ['countdown', 'playing', 'pause', 'ending', 'failing'].includes(state);
+  const animated = universe !== 'classic' && !use3d() && !reducedMotion.matches && active;
+  const shaking = !use3d() && !reducedMotion.matches && active && shake > 0;
+  if (!animated && !shaking) {
     view = new DOMMatrix();
     return;
   }
   const t = elapsed;
+  const offsetX = shaking ? (Math.random() - 0.5) * 28 * shake : 0;
+  const offsetY = shaking ? (Math.random() - 0.5) * 28 * shake : 0;
+  const rotation = animated ? clamp(Math.sin(t * 0.23) * 1.2 + Math.min(combo, 50) * 0.045, -4, 4) : 0;
+  const zoom = animated ? clamp(1.02 + beatPulse * 0.045 + (multiplierFor(combo) > 1 ? 0.015 : 0), 0.95, 1.08) : 1;
   view = new DOMMatrix()
-    .translate(width / 2 + Math.sin(t * 0.4) * 10, height / 2 + Math.sin(t * 0.27) * 8)
-    .rotate(Math.sin(t * 0.23) * 2.5)
-    .scale(1.04 + beatPulse * 0.02)
+    .translate(width / 2 + (animated ? Math.sin(t * 0.4) * 10 : 0) + offsetX, height / 2 + (animated ? Math.sin(t * 0.27) * 8 : 0) + offsetY)
+    .rotate(rotation)
+    .scale(zoom)
     .translate(-width / 2, -height / 2);
 }
 
@@ -1060,6 +1083,7 @@ function award(s, grade, base, label) {
   hits += 1;
   combo += 1;
   maxCombo = Math.max(maxCombo, combo);
+  if (grade === 'perfect' && use3d()) perfectPulse = 1;
   const multiplier = multiplierFor(combo);
   const points = base * multiplier;
   health = Math.min(1, health + 0.03);
@@ -1812,18 +1836,20 @@ function drawEffects(dt) {
 
 function render(dt) {
   ctx.save();
-  if (shake > 0) {
-    shake = Math.max(0, shake - dt);
-    const magnitude = 28 * shake;
-    ctx.translate((Math.random() - 0.5) * magnitude, (Math.random() - 0.5) * magnitude);
-  }
   const in3d = use3d();
   if (in3d) ctx.clearRect(-30, -30, width + 60, height + 60);
   else {
     ctx.fillStyle = palette.bg;
     ctx.fillRect(-30, -30, width + 60, height + 60);
   }
-  room3d.update(in3d, in3d ? spheres.filter((n) => !n.ambient) : [], state === 'playing' ? dt : 0, width, height, level ? level.hue : 200);
+  room3d.update(in3d, in3d ? spheres.filter((n) => !n.ambient) : [], state === 'playing' ? dt : 0, width, height, level ? level.hue : 200, {
+    beatPulse,
+    combo,
+    shake,
+    perfectPulse,
+    reducedMotion: reducedMotion.matches,
+  });
+  perfectPulse = Math.max(0, perfectPulse - dt * 3);
   const fever = (state === 'playing' || state === 'ending') && multiplierFor(combo) > 1;
   const hue = state === 'select' || !inMenu() ? (fever ? (elapsed * 60) % 360 : (inMenu() ? LEVELS[selectedLevel - 1].hue : level.hue)) : 262;
   const cx = width / 2;
@@ -1834,6 +1860,7 @@ function render(dt) {
   backdrop.addColorStop(1, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, 0)`);
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
+  drawScreenOverlays(hue, fever);
   if ((state === 'playing' || state === 'ending') && beatPulse > 0 && !reducedMotion.matches) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = `hsla(${hue}, 100%, ${palette.lum}%, ${beatPulse * 0.2})`;
@@ -1880,6 +1907,7 @@ function frame(timestamp) {
   if (state === 'playing' || state === 'ending' || inMenu()) beatPulse = Math.max(0, beatPulse - dt * 4);
   root.style.setProperty('--pulse', reducedMotion.matches ? '0' : beatPulse.toFixed(3));
   render(dt);
+  if (shake > 0) shake = Math.max(0, shake - dt);
   requestAnimationFrame(frame);
 }
 
