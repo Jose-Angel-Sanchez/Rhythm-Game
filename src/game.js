@@ -42,6 +42,8 @@ let analysis = null;
 let chart = [];
 let noteIndex = 0;
 let clockBase = 0;
+let introPending = false;
+let lastLane = -1;
 let spheres = [];
 let particles = [];
 let popups = [];
@@ -423,6 +425,7 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   misses = 0;
   elapsed = 0;
   clockBase = 0;
+  introPending = true;
   noteIndex = 0;
   chart = [];
   lastBeatIndex = null;
@@ -743,7 +746,11 @@ function runCountdown(ready = Promise.resolve()) {
           if (state !== 'countdown') return;
           show('playing');
           if (level.shuffle) playSegment(shuffleState.first);
-          else playAudio();
+          else if (introPending) {
+            introPending = false;
+            clockBase = playStyle === 'lanes' ? Math.max(0, fallTime() + 0.4 - (chart[0]?.time ?? 0)) : 0;
+            if (!clockBase) playAudio();
+          } else if (elapsed >= clockBase) playAudio();
         }, 350);
       });
       return;
@@ -788,6 +795,7 @@ function spawnNote(note) {
   const r = small ? 28 : 36;
   if (playStyle === 'lanes') {
     let lane = Math.min(LANES - 1, Math.floor(note.x * LANES));
+    if (lane === lastLane) lane = (lane + 1 + Math.floor(Math.random() * (LANES - 1))) % LANES;
     const blocked = (l) => spheres.some((o) => !o.ambient && o.lane === l && (Math.abs(o.time - note.time) < 0.18 || (o.hold && note.time < o.holdEnd + 0.2)));
     if (blocked(lane)) {
       const free = [0, 1, 2, 3].filter((l) => !blocked(l));
@@ -795,6 +803,7 @@ function spawnNote(note) {
       lane = free[Math.floor(Math.random() * free.length)];
     }
     if (!note.hold && !note.bomb && spheres.filter((o) => !o.ambient && !o.hold && !o.bomb && Math.abs(o.time - note.time) < 0.05).length >= Math.min(2, mode.maxSingles)) return;
+    lastLane = lane;
     spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : FRET_HUES[lane], born: songTime(), heldBy: undefined, progress: 0 });
     return;
   }
@@ -869,6 +878,7 @@ function ambient(dt) {
 
 function update(dt) {
   elapsed += dt;
+  if (clockBase > 0 && !level.shuffle && audio.paused && audio.currentTime === 0 && elapsed >= clockBase) playAudio();
   const now = songTime();
   if (level.shuffle) {
     if (shuffleState.switching || audio.paused || audio.readyState < 2) return;
