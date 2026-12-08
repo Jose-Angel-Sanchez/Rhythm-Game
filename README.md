@@ -2,7 +2,7 @@
 
 ![Rhythm Circles](assets/banner.png)
 
-Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 16 levels, each with its own song.
+Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 43 levels, each with its own song.
 
 **Play:** https://rhythm-game-joseangelsanchezs-projects.vercel.app/
 
@@ -18,9 +18,10 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - The title screen and level select preview each song with a live audio visualizer.
 - Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
 - Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
-- The first 8 levels are classical piano pieces played at their natural tempo, with drums that build up and variations on each repeat; their notes are charted from the score itself (`piano-*.json`), so every circle lands on a played note; levels 9 to 16 use the original soundtrack.
+- The first 8 levels are public-domain piano pieces with score-based charts; levels 9 to 16 use the demo soundtrack, levels 17 to 31 use OpenGameArt tracks, and levels 32 to 43 add twelve more CC0 tracks across varied styles.
 - Before each level you pick a difficulty: Easy (single notes, sparse), Normal (adds holds, up to 2 singles at once), Hard (holds, bombs, up to 4 singles) or Expert (fast singles and bombs, no holds). Hard and Expert are bought in the shop and multiply the points you earn; locked songs can be bought there too.
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
+- All in-game sound effects are CC0 samples from Juhani Junkala's OpenGameArt collection.
 - Two play styles: tap circles as they appear, or tap falling notes in four lanes anywhere on screen before they pass the hit line; closer timing earns more points.
 - In landscape play, the score and energy gauges move to a vertical HUD at the left, leaving the falling-note lanes clear.
 - Shuffle piano, rock and arcade jump to a new song every 30 seconds, cutting on a bar of the song tempo.
@@ -29,8 +30,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up. Unopened chests are saved under Rewards on the title screen.
 - The shop sells color themes (Sunset, Ocean, Forest, Gold, Vaporwave). During a level the visual universe shifts every 20 seconds between classic, space, 3D, sketch and minimal styles, with a brief named transition behind the notes; alternate universes pulse and rotate with combos, while the 3D room travels slowly and zooms on perfect hits. Camera motion stays within small zoom and rotation bounds and follows reduced-motion preferences. In the 3D universe the notes become balls bouncing inside a three.js room. Only a miss makes a sound during play: the music muffles and a string snaps.
 - Lucide icons, two mascots (Beat and Nota) that react on the title, results and game over screens, and a Guitar Hero inspired stage: colored fret lanes that light up on touch, beat lines scrolling down the highway and a red to green energy meter.
-- Kenney UI Pack frames and reward stars plus SpriteAttack's OpenGameArt treasure chests, both CC0.
-- Liquid-glass panel effects use the vendored `@ybouane/liquidglass` 1.0.3 ESM build under MIT; the CSS blur remains the fallback.
+- Kenney UI Pack reward stars and SpriteAttack's OpenGameArt treasure chests, both CC0.
 - A player profile (name and photo) is stored locally in a versioned format ready to sync with a future online account.
 - Best times, stars, points, volume and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.

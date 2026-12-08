@@ -1,6 +1,6 @@
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneGrade, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -139,6 +139,7 @@ function applyTheme() {
     sat: light ? 85 : 0,
     text: light ? '#15122a' : '#ffffff',
   };
+  if (state === 'select') layoutCarousel();
 }
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -206,62 +207,6 @@ function sfx() {
   }
   if (sfxContext.state === 'suspended') sfxContext.resume().catch(() => {});
   return sfxContext;
-}
-
-function brokenString() {
-  const c = sfx();
-  if (!c || settings.volume === 0) return;
-  const start = c.currentTime;
-  const lowpass = c.createBiquadFilter();
-  const envelope = c.createGain();
-  lowpass.type = 'lowpass';
-  lowpass.frequency.setValueAtTime(2400, start);
-  lowpass.frequency.exponentialRampToValueAtTime(300, start + 0.4);
-  envelope.gain.setValueAtTime(0.0001, start);
-  envelope.gain.exponentialRampToValueAtTime(0.09 * settings.volume, start + 0.006);
-  envelope.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
-  lowpass.connect(envelope).connect(c.destination);
-  for (const detune of [0, 14]) {
-    const string = c.createOscillator();
-    string.type = 'sawtooth';
-    string.detune.value = detune;
-    string.frequency.setValueAtTime(196, start);
-    string.frequency.exponentialRampToValueAtTime(58, start + 0.4);
-    string.connect(lowpass);
-    string.start(start);
-    string.stop(start + 0.45);
-  }
-}
-
-function tone(frequency, duration, type = 'sine', gain = 0.16, delay = 0) {
-  const c = sfx();
-  if (!c || settings.volume === 0) return;
-  const start = c.currentTime + delay;
-  const oscillator = c.createOscillator();
-  const envelope = c.createGain();
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, start);
-  envelope.gain.setValueAtTime(gain * settings.volume, start);
-  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  oscillator.connect(envelope).connect(c.destination);
-  oscillator.start(start);
-  oscillator.stop(start + duration);
-}
-
-function sweep(from, to, duration, type = 'sawtooth', gain = 0.08, delay = 0) {
-  const c = sfx();
-  if (!c || settings.volume === 0) return;
-  const start = c.currentTime + delay;
-  const oscillator = c.createOscillator();
-  const envelope = c.createGain();
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(from, start);
-  oscillator.frequency.exponentialRampToValueAtTime(to, start + duration);
-  envelope.gain.setValueAtTime(gain * settings.volume, start);
-  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  oscillator.connect(envelope).connect(c.destination);
-  oscillator.start(start);
-  oscillator.stop(start + duration);
 }
 
 const SAMPLES = {};
@@ -814,7 +759,7 @@ function runCountdown(ready = Promise.resolve()) {
     text.style.animation = 'none';
     void text.offsetWidth;
     text.style.animation = '';
-    tone(index === steps.length ? 880 : 440, 0.12, 'triangle', 0.12);
+    sample('select', index === steps.length ? 0.4 : 0.28);
     countdownTimer = setTimeout(tick, 600);
   };
   tick();
@@ -964,7 +909,8 @@ function update(dt) {
       s.y = s.heldBy !== undefined ? hitY() : laneY(s.time, now);
     }
     if (s.heldBy !== undefined) {
-      s.progress = clamp((now - s.time) / (s.holdEnd - s.time), 0, 1);
+      const holdStart = s.holdStartedAt ?? s.time;
+      s.progress = clamp((now - holdStart) / (s.holdEnd - holdStart), 0, 1);
       if (Math.floor(s.progress * 8) > (s.ticks || 0)) {
         s.ticks = Math.floor(s.progress * 8);
         particles.push({ x: s.x, y: s.y - s.r, vx: (Math.random() - 0.5) * 80, vy: -120, life: 0.4, max: 0.4, hue: s.hue });
@@ -1050,7 +996,7 @@ function hit(event) {
     burst(s, 350, 20);
     popup(s.x, s.y - s.r, 'BOMBA -1', 350, 20);
     misses += 1;
-    brokenString();
+    sample('error', 0.55);
     updateHud();
     damage(mode.drain * 1.5);
     return;
@@ -1059,6 +1005,10 @@ function hit(event) {
   const points = lanes ? lanePoints(reaction, fallTime()) : pointsFor(reaction, noteLife);
   if (s.hold) {
     s.heldBy = event.pointerId;
+    if (lanes) {
+      s.holdStartedAt = songTime();
+      s.holdEnd = holdEndFromPress(s.time, s.holdEnd, s.holdStartedAt);
+    }
     s.grade = grade;
     s.points = points;
     s.ticks = 0;
@@ -1113,7 +1063,7 @@ function miss(s, label) {
   if (combo >= 10) banner('COMBO PERDIDO', 0, 0.8);
   combo = 0;
   popup(s.x, s.y - s.r, label, 0, 16);
-  brokenString();
+  sample('error', 0.55);
   updateHud();
   damage(mode.drain);
 }
@@ -1141,7 +1091,7 @@ function failLevel(reason) {
   flashHue = 0;
   shake = reducedMotion.matches ? 0 : 0.5;
   audio.preservesPitch = false;
-  sweep(400, 60, 1.2, 'sawtooth', 0.1);
+  sample('error', 0.7);
   banner('NIVEL PERDIDO', 0, 1.6);
 }
 
@@ -1596,12 +1546,13 @@ function renderCarousel() {
 
 function layoutCarousel() {
   const records = localRecords.getAllRecords();
+  const lightTheme = settings.theme === 'light';
   for (const card of $('carousel').children) {
     const offset = Number(card.dataset.level) - selectedLevel;
     const distance = Math.abs(offset);
     card.style.setProperty('--offset', String(offset));
     card.style.setProperty('--scale', String(distance === 0 ? 1 : Math.max(0.6, 0.82 - (distance - 1) * 0.1)));
-    card.style.setProperty('--fade', String(distance > 2 ? 0 : distance === 0 ? 1 : 0.55 - (distance - 1) * 0.25));
+    card.style.setProperty('--fade', String(distance > 2 ? 0 : distance === 0 ? 1 : lightTheme ? 0.82 - (distance - 1) * 0.12 : 0.55 - (distance - 1) * 0.25));
     card.style.setProperty('--sat', distance === 0 ? '1' : '0.55');
     card.style.zIndex = String(10 - distance);
     card.style.pointerEvents = distance > 2 ? 'none' : '';
@@ -2010,7 +1961,7 @@ $('own-song').addEventListener('change', () => {
 });
 $('gift-btn').addEventListener('click', () => {
   if (!rewardCount()) {
-    tone(220, 0.1, 'triangle', 0.08);
+    sample('error', 0.35);
     return;
   }
   openSheet('gift');
@@ -2040,7 +1991,7 @@ $('avatar-input').addEventListener('change', async () => {
   try {
     $('profile-preview').src = await shrinkImage(file);
   } catch {
-    tone(160, 0.2, 'sawtooth', 0.06);
+    sample('error', 0.45);
   }
 });
 $('profile-save').addEventListener('click', () => {

@@ -30,6 +30,18 @@ const TRACKS = [
   ['rock-toadstool', 'Anarchy in the Toadstool Kingdom', 6, 90, 1500],
   ['rock-speed', 'Cheap Speed Think Fast', 7, 10, 900],
   ['rock-thrash', 'Plutonian Thrash', 7, 280, 1800],
+  ['arcade-cc0-ascended-nostalgia', 'Ascended Nostalgia', 3, 210, 850],
+  ['arcade-cc0-augmented-pathway', 'Augmented Pathway', 3, 265, 850],
+  ['arcade-cc0-benny-record', 'Benny Where Is My Record', 4, 35, 950],
+  ['arcade-cc0-colorless-machine', 'Colorless Machine', 4, 195, 900],
+  ['arcade-cc0-diminished-man', 'Diminished Man', 5, 300, 1000],
+  ['arcade-cc0-exotic-dome', 'Exotic Dome', 4, 55, 900],
+  ['arcade-cc0-husband-ragtime', 'Husband Of Ragtime', 3, 40, 850],
+  ['arcade-cc0-monument-chocolate', 'The Monument Of Chocolate Jack', 5, 120, 1000],
+  ['arcade-cc0-yellow-goof', 'Yellow Goof', 5, 185, 1050],
+  ['rock-cc0-brazilian-swing', 'Brazilian Swing From The Northeast', 3, 25, 800],
+  ['arcade-cc0-floresta-chuva', 'Floresta Chuva Unimisto', 4, 155, 900],
+  ['arcade-cc0-futurista', 'Futurista Unimisto', 5, 275, 1050],
 ];
 
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
@@ -72,6 +84,10 @@ export function laneGrade(offset) {
 export function lanePoints(offset, fallDuration = LANE_WINDOW) {
   const duration = Math.max(LANE_WINDOW, fallDuration);
   return Math.max(1, Math.round(10 * (1 - Math.min(1, Math.abs(offset) / duration))));
+}
+
+export function holdEndFromPress(noteTime, holdEnd, pressedAt) {
+  return pressedAt + Math.max(0, holdEnd - noteTime);
 }
 
 export const CHART_MODES = ['facil', 'normal', 'dificil', 'experto'];

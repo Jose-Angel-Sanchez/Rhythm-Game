@@ -1,14 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneGrade, lanePoints, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
+import { existsSync } from 'node:fs';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneGrade, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
-  assert.equal(LEVELS.length, 31);
+  assert.equal(LEVELS.length, 43);
   assert.ok(LEVELS.slice(0, 8).every((l) => l.song.startsWith('assets/music/piano-') && l.tempo));
   assert.equal(LEVELS[8].song, 'assets/music/music1');
   assert.ok(LEVELS.every((l) => l.goal >= 100));
   assert.equal(LEVELS[0].price, 0);
   assert.ok(LEVELS.slice(1).every((l, i) => l.price >= LEVELS[i].price));
+});
+
+test('twelve additional OpenGameArt CC0 levels have both audio formats', () => {
+  const addedLevels = LEVELS.slice(31);
+  assert.equal(addedLevels.length, 12);
+  assert.ok(addedLevels.every((level) =>
+    level.id.includes('cc0-')
+    && existsSync(`${level.song}.mp3`)
+    && existsSync(`${level.song}.ogg`)));
 });
 
 test('spawn upgrade adds notes without changing the song tempo', () => {
@@ -36,6 +46,11 @@ test('fall time follows the playable distance and difficulty speed', () => {
   assert.equal(portrait, landscape * 2);
   assert.ok(laneFallTime(60, 300, MODES[3].life) >= 0.45);
   assert.ok(laneFallTime(500, 800, MODES[3].life) < laneFallTime(500, 800, MODES[0].life));
+});
+
+test('lane holds last their charted duration from the press, not the fall time', () => {
+  assert.equal(holdEndFromPress(4, 5.2, 3.5), 4.7);
+  assert.equal(holdEndFromPress(4, 5.2, 4), 5.2);
 });
 
 test('authored charts keep timing and respect difficulty rules', () => {
