@@ -451,3 +451,46 @@ export function isUnlocked(levelNumber, records, owned = []) {
 export function formatTime(ms) {
   return `${(ms / 1000).toFixed(2)} s`;
 }
+
+export function gradeFor(accuracy, misses) {
+  if (misses === 0) return 'S';
+  if (accuracy >= 0.93) return 'A';
+  if (accuracy >= 0.85) return 'B';
+  return accuracy >= 0.7 ? 'C' : 'D';
+}
+
+const GRADE_ORDER = ['D', 'C', 'B', 'A', 'S'];
+
+export function betterGrade(a, b) {
+  return GRADE_ORDER.indexOf(a) >= GRADE_ORDER.indexOf(b) ? a : b;
+}
+
+export const ACHIEVEMENTS = [
+  { id: 'first-clear', name: 'Primer acorde', description: 'Supera tu primer nivel.', stat: 'clears', goal: 1, reward: 300 },
+  { id: 'clears-10', name: 'Pianista en ascenso', description: 'Gana 10 niveles.', stat: 'clears', goal: 10, reward: 1500 },
+  { id: 'clears-50', name: 'Virtuoso', description: 'Gana 50 niveles.', stat: 'clears', goal: 50, reward: 6000 },
+  { id: 'combo-50', name: 'Mano firme', description: 'Alcanza un combo de 50.', stat: 'bestCombo', goal: 50, reward: 1000 },
+  { id: 'combo-150', name: 'Imparable', description: 'Alcanza un combo de 150.', stat: 'bestCombo', goal: 150, reward: 4000 },
+  { id: 'full-combo', name: 'Sin errores', description: 'Termina un nivel sin fallar.', stat: 'fullCombos', goal: 1, reward: 2000 },
+  { id: 'grade-s-5', name: 'Coleccionista S', description: 'Consigue 5 calificaciones S.', stat: 'sGrades', goal: 5, reward: 5000 },
+  { id: 'pets-5', name: 'Amigo fiel', description: 'Atrapa 5 mascotas bonus.', stat: 'petsCaught', goal: 5, reward: 1200 },
+  { id: 'chests-20', name: 'Cazatesoros', description: 'Abre 20 cofres.', stat: 'chests', goal: 20, reward: 2000 },
+  { id: 'streak-7', name: 'Constancia', description: 'Mantén una racha diaria de 7 días.', stat: 'streak', goal: 7, reward: 3000 },
+  { id: 'challenge-3', name: 'Retador', description: 'Completa 3 desafíos diarios.', stat: 'challenges', goal: 3, reward: 2500 },
+];
+
+export function achievementList(stats = {}, claimed = []) {
+  return ACHIEVEMENTS.map((a) => {
+    const value = Math.min(a.goal, Number(stats[a.stat]) || 0);
+    return { ...a, value, done: value >= a.goal, claimed: claimed.includes(a.id) };
+  });
+}
+
+export function challengeLevel(day, levelNumbers) {
+  if (!levelNumbers.length) return 1;
+  let hash = 7;
+  for (const char of day) hash = (hash * 31 + char.charCodeAt(0)) % 100003;
+  return levelNumbers[hash % levelNumbers.length];
+}
+
+export const CHALLENGE_BONUS = 2;
