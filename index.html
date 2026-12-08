@@ -183,10 +183,17 @@
         <span>Jugar</span>
       </span>
     </button>
-    <button class="gift-btn" id="gift-btn" type="button" aria-controls="gift">
-      <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
-      <span id="gift-text">Recompensas</span>
-    </button>
+    <div class="title-actions">
+      <button class="gift-btn" id="gift-btn" type="button" aria-controls="gift">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
+        <span id="gift-text">Recompensas</span>
+      </button>
+      <div class="shuffle-row">
+        <button class="own-song" type="button" data-shuffle="piano">Shuffle piano</button>
+        <button class="own-song" type="button" data-shuffle="rock">Shuffle rock</button>
+        <button class="own-song" type="button" data-shuffle="arcade">Shuffle arcade</button>
+      </div>
+    </div>
     <p class="hint" id="title-hint">Toca la pantalla para activar la música</p>
     <nav class="dock" aria-label="Opciones">
       <button class="icon-btn" id="howto-btn" type="button" aria-label="Cómo jugar" aria-controls="howto">
@@ -211,6 +218,11 @@
         <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>
       </button>
     </header>
+    <label class="own-song" for="own-song">
+      <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      Jugar con tu música
+    </label>
+    <input type="file" id="own-song" accept="audio/*" hidden>
     <div class="carousel" id="carousel" aria-label="Niveles" aria-roledescription="carrusel"></div>
     <div class="select-controls">
       <button class="icon-btn round" id="prev-btn" type="button" aria-label="Nivel anterior">
@@ -220,16 +232,6 @@
       <button class="icon-btn round" id="next-level-btn" type="button" aria-label="Nivel siguiente">
         <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
       </button>
-    </div>
-    <label class="own-song" for="own-song">
-      <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-      Jugar con tu música
-    </label>
-    <input type="file" id="own-song" accept="audio/*" hidden>
-    <div class="shuffle-row">
-      <button class="own-song" type="button" data-shuffle="piano">Shuffle piano</button>
-      <button class="own-song" type="button" data-shuffle="rock">Shuffle rock</button>
-      <button class="own-song" type="button" data-shuffle="arcade">Shuffle arcade</button>
     </div>
   </section>
 

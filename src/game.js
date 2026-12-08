@@ -1405,7 +1405,7 @@ function renderShop() {
     const owned = progress.skins.includes(skin.id);
     const active = progress.skin === skin.id;
     return `<div class="shop-item skin-item" data-preview="${skin.id}">
-      <div><strong>${skin.name}</strong><small>${active ? 'En uso' : owned ? 'Tuyo' : 'Cambia los colores del juego'}</small></div>
+      <div><strong>${skin.name}</strong><small>${active ? 'En uso' : owned ? 'Tuyo' : skin.description || 'Paleta de colores para la partida'}</small></div>
       <button class="btn primary" type="button" data-buy-skin="${skin.id}" ${active || (!owned && !canBuy(skin)) ? 'disabled' : ''}>${active ? 'En uso' : owned ? 'Usar' : priceText(skin)}</button>
     </div>`;
   }).join('');

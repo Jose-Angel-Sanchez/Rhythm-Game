@@ -139,6 +139,10 @@ export const SKINS = [
   { id: 'forest', name: 'Bosque', price: 12000, minPlayer: 4 },
   { id: 'gold', name: 'Oro', price: 25000, minPlayer: 6 },
   { id: 'vapor', name: 'Vaporwave', price: 40000, minPlayer: 8 },
+  { id: 'ice', name: 'Hielo', description: 'Azules fríos para el tablero y el menú.', price: 52000, minPlayer: 9 },
+  { id: 'arcade', name: 'Arcade', description: 'Cian y magenta con energía retro.', price: 68000, minPlayer: 11 },
+  { id: 'pulse', name: 'Pulso', description: 'Rojos intensos para cada partida.', price: 86000, minPlayer: 13 },
+  { id: 'cosmos', name: 'Cosmos', description: 'Violeta y turquesa para un ambiente espacial.', price: 110000, minPlayer: 15 },
 ];
 
 export const UNIVERSES = [
