@@ -67,6 +67,7 @@ let playStyle = 'circles';
 let shuffleState = null;
 let universe = 'classic';
 let nextUniverseAt = 20;
+let universeTransition = null;
 const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
 // Circles show slightly before their note so a tap on sight lands on the sound.
 const CIRCLE_LEAD = 0.12;
@@ -513,12 +514,39 @@ function switchUniverse() {
   const options = UNIVERSES.filter((u) => u.id !== universe);
   const next = options[Math.floor(Math.random() * options.length)];
   universe = next.id;
+  universeTransition = { name: next.name, hue: level.hue, age: 0, duration: 0.65 };
   if (universe === 'depth') room3d.load();
   nextUniverseAt = elapsed + 20;
-  flash = 0.8;
-  flashHue = level.hue;
   shake = reducedMotion.matches ? 0 : 0.25;
-  banner(`UNIVERSO ${next.name.toUpperCase()}`, level.hue, 1.1);
+}
+
+function drawUniverseTransition(dt) {
+  if (!universeTransition) return;
+  const transition = universeTransition;
+  const progress = clamp(transition.age / transition.duration, 0, 1);
+  const envelope = Math.sin(progress * Math.PI);
+  ctx.save();
+  ctx.globalAlpha = (reducedMotion.matches ? 0.06 : 0.12) * envelope;
+  ctx.fillStyle = `hsl(${transition.hue}, 90%, 55%)`;
+  ctx.fillRect(0, 0, width, height);
+  if (!reducedMotion.matches) {
+    ctx.globalAlpha = 0.28 * envelope;
+    const sweep = (progress * 1.4 - 0.2) * width;
+    ctx.fillRect(sweep - width * 0.035, 0, width * 0.07, height);
+    ctx.globalAlpha = 0.16 * envelope;
+    for (let y = 0; y < height; y += 18) ctx.fillRect(0, y, width, 1);
+  }
+  ctx.globalAlpha = 0.9 * envelope;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 italic ${Math.round(Math.min(width * 0.09, 58))}px Inter, "Segoe UI", system-ui, sans-serif`;
+  ctx.shadowColor = `hsl(${transition.hue}, 100%, 60%)`;
+  ctx.shadowBlur = reducedMotion.matches ? 8 : 24;
+  ctx.fillStyle = palette.text;
+  ctx.fillText(transition.name.toUpperCase(), width / 2, height * 0.38, width * 0.8);
+  ctx.restore();
+  transition.age += dt;
+  if (transition.age >= transition.duration) universeTransition = null;
 }
 
 function drawUniverse(dt) {
@@ -1813,6 +1841,7 @@ function render(dt) {
     ctx.arc(cx, cy, reach * (1 - beatPulse) * 0.9, 0, TAU);
     ctx.stroke();
   }
+  drawUniverseTransition(dt);
   const now = state === 'title' || state === 'select' ? 0 : songTime();
   updateView();
   ctx.save();
