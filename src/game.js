@@ -1260,7 +1260,7 @@ function renderProfile() {
   $('xp-bar').setAttribute('aria-label', `Experiencia: ${current} de ${needed} para el nivel ${playerLvl + 1}`);
 }
 
-const CHEST_SVG = '<svg class="chest-art" viewBox="0 0 64 64" aria-hidden="true"><g class="chest-body"><rect x="8" y="30" width="48" height="26" rx="3"/><rect class="band" x="28" y="30" width="8" height="26"/></g><g class="chest-lid"><path d="M8 31v-9a10 10 0 0 1 10-10h28a10 10 0 0 1 10 10v9Z"/><rect class="band" x="28" y="12" width="8" height="19"/></g><rect class="lock" x="27" y="27" width="10" height="9" rx="2"/></svg>';
+const CHEST_IMAGE = '<img class="chest-art" src="assets/ui/chest-closed.png" alt="">';
 const chestTier = (multiplier) => (multiplier >= 3 ? 'jackpot' : multiplier >= 1 ? 'epic' : multiplier >= 0.5 ? 'rare' : 'common');
 
 function showLevelUp(before) {
@@ -1278,7 +1278,7 @@ function chestPicker(box, label, near, base, onPicked) {
   delete box.dataset.done;
   near.hidden = true;
   label.textContent = 'Elige un cofre';
-  box.innerHTML = prizes.map((_, i) => `<button class="pick" type="button" data-i="${i}" aria-label="Abrir cofre ${i + 1}"><span class="pick-glow"></span>${CHEST_SVG}<span class="coins"></span><span class="prize"></span></button>`).join('');
+  box.innerHTML = prizes.map((_, i) => `<button class="pick" type="button" data-i="${i}" aria-label="Abrir cofre ${i + 1}"><span class="pick-glow"></span>${CHEST_IMAGE}<span class="coins"></span><span class="prize"></span></button>`).join('');
   box.onclick = (event) => {
     const button = event.target.closest('.pick');
     if (!button || box.dataset.done) return;
@@ -1292,6 +1292,7 @@ function chestPicker(box, label, near, base, onPicked) {
     setTimeout(() => {
       button.classList.remove('shaking');
       button.classList.add('open', chestTier(prize.multiplier));
+      button.querySelector('.chest-art').src = 'assets/ui/chest-open.png';
       button.querySelector('.prize').textContent = `+${fmt(bonus)}`;
       spawnCoins(button.querySelector('.coins'), prize.multiplier >= 3 ? 46 : prize.multiplier >= 1 ? 30 : 16);
       chestSound(prize.multiplier);

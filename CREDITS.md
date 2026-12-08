@@ -11,6 +11,11 @@
 
 Interface icons from [Lucide](https://lucide.dev), ISC License, Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
 
+## Interface art
+
+- UI frames and reward stars from [UI Pack](https://kenney.nl/assets/ui-pack) by Kenney, CC0 1.0. The pack's `License.txt` confirms the license.
+- Treasure chest sprites from [Treasure Chests](https://opengameart.org/content/treasure-chests) by SpriteAttack, CC0.
+
 ## Libraries
 
 [three.js](https://threejs.org) r160, MIT License, Copyright 2010-2023 three.js authors. Used for the 3D room universe; the license ships in `src/vendor/three.LICENSE`.

@@ -1623,40 +1623,8 @@ body.theme-light .icon-moon {
   position: relative;
   z-index: 1;
   width: 78%;
-  overflow: visible;
-}
-
-.chest-body rect:first-child,
-.chest-lid path {
-  fill: #a8641f;
-}
-
-.chest-lid path {
-  fill: #c27a2c;
-}
-
-.chest-art .band {
-  fill: #f2c14e;
-}
-
-.chest-art .lock {
-  fill: #fff1b8;
-}
-
-.chest-lid {
-  transform-box: view-box;
-  transform-origin: 10px 31px;
-  transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-
-.pick.open .chest-lid,
-.pick.revealed .chest-lid {
-  transform: translate(-4px, -10px) rotate(-32deg);
-}
-
-.pick.open .lock,
-.pick.revealed .lock {
-  opacity: 0;
+  height: auto;
+  object-fit: contain;
 }
 
 .pick.shaking {
@@ -2468,4 +2436,54 @@ body:not([data-screen="title"]):not([data-screen="select"]) .icon-btn.floating {
     height: 34px;
     margin: auto 0 0;
   }
+}
+
+.panel,
+.hud,
+.profile,
+.dock,
+.level-card,
+.mode,
+.pick,
+.btn:not(.primary),
+.btn.primary,
+.own-song,
+.gift-btn,
+.shop-btn,
+.chest {
+  border: 6px solid transparent;
+  border-image-source: url('../assets/ui/frame-rectangle.png');
+  border-image-slice: 12;
+  border-image-width: 6px;
+  border-image-repeat: stretch;
+}
+
+.icon-btn,
+.profile-level {
+  border: 5px solid transparent;
+  border-image-source: url('../assets/ui/frame-square.png');
+  border-image-slice: 12;
+  border-image-width: 5px;
+  border-image-repeat: stretch;
+}
+
+.card-stars span,
+.stars span {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  background-image: url('../assets/ui/star-outline.png');
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  color: transparent;
+  line-height: 1;
+  text-shadow: none;
+}
+
+.card-stars .on,
+.stars .on {
+  background-image: url('../assets/ui/star.png');
+  filter: drop-shadow(0 0 8px var(--gold));
 }
