@@ -10,6 +10,8 @@ const tokenForm = $('#token-form');
 const tokenInput = $('#token-input');
 const clearTokenButton = $('#clear-token');
 const levelSelect = $('#level-select');
+const modeSelect = $('#mode-select');
+const chartName = (level) => `${level.id}${modeSelect.value ? `.${modeSelect.value}` : ''}`;
 const audio = $('#audio');
 const playButton = $('#play-button');
 const timeReadout = $('#time-readout');
@@ -184,10 +186,11 @@ function normalizeNotes(raw) {
 }
 
 async function loadChart(level) {
-  const path = `assets/charts/${encodeURIComponent(level.id)}.json`;
+  const path = `assets/charts/${encodeURIComponent(chartName(level))}.json`;
+  const mode = modeSelect.value;
   try {
-    const response = await fetch(path);
-    if (state.level?.id !== level.id) return;
+    const response = await fetch(path, { cache: 'no-store' });
+    if (state.level?.id !== level.id || modeSelect.value !== mode) return;
     if (response.status === 404) {
       state.notes = [];
       notify('No hay chart guardado para esta canción. Se inicia vacío.');
@@ -736,7 +739,7 @@ async function saveToGithub() {
   }
   saveButton.disabled = true;
   try {
-    const path = `assets/charts/${state.level.id}.json`;
+    const path = `assets/charts/${chartName(state.level)}.json`;
     const apiUrl = `https://api.github.com/repos/${REPO}/contents/${path}`;
     const existing = await githubRequest(`${apiUrl}?ref=main`, { method: 'GET' });
     let sha;
@@ -750,7 +753,7 @@ async function saveToGithub() {
     }
 
     const payload = {
-      message: `Update chart for ${state.level.id}`,
+      message: `Update chart for ${chartName(state.level)}`,
       content: encodeBase64Utf8(serializeChart()),
       branch: 'main',
       ...(sha ? { sha } : {}),
@@ -779,12 +782,15 @@ $('#download-button').addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${state.level.id}.json`;
+  link.download = `${chartName(state.level)}.json`;
   link.click();
   URL.revokeObjectURL(url);
 });
 
 levelSelect.addEventListener('change', () => selectLevel(levelSelect.value));
+modeSelect.addEventListener('change', () => {
+  if (state.level) loadChart(state.level);
+});
 
 tokenForm.addEventListener('submit', (event) => {
   event.preventDefault();

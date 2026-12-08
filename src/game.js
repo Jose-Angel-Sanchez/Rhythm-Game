@@ -1,6 +1,6 @@
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneGrade, lanePoints, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -448,7 +448,10 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
 }
 
 async function chartFor(l, a, options) {
-  const authored = l.custom ? null : await fetch(`assets/charts/${l.id}.json`).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+  const authoredChart = (name) => fetch(`assets/charts/${name}.json`).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+  const forMode = l.custom ? null : await authoredChart(`${l.id}.${CHART_MODES[modeIndex]}`);
+  if (forMode?.notes?.length) return chartFromAuthored(forMode.notes, { ...options, holdEvery: 1, bombEvery: 1 });
+  const authored = l.custom ? null : await authoredChart(l.id);
   if (authored?.notes?.length) return chartFromAuthored(authored.notes, options);
   const sheet = l.tempo ? await fetch(`${l.song}.json`).then((response) => response.json()).catch(() => null) : null;
   return sheet ? chartFromNotes(sheet.notes, a.tempo, options) : buildChart(a.envelope, a.hopSeconds, a.tempo, options, a.duration);

@@ -394,3 +394,16 @@ select {
     flex: 1;
   }
 }
+
+.control-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.save-row,
+.save-actions {
+  flex-wrap: wrap;
+}
+
+.save-row {
+  padding-inline: 16px;
+}

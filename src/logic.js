@@ -68,6 +68,8 @@ export function lanePoints(offset) {
   return Math.max(1, Math.round(10 * (1 - Math.abs(offset) / LANE_WINDOW)));
 }
 
+export const CHART_MODES = ['facil', 'normal', 'dificil', 'experto'];
+
 export function chartFromAuthored(notes, options) {
   const { holdEvery = 0, bombEvery = 0, seed = 7 } = options;
   const random = seeded(seed);

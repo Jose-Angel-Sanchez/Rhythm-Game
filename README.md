@@ -23,7 +23,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
 - Two play styles: tap circles as they appear, or falling notes in four lanes with a forgiving ±0.25 s timing window.
 - Shuffle piano, rock and arcade jump to a new song every 30 seconds, cutting on a bar of the song tempo.
-- Charts authored in the admin editor (`assets/charts/<level>.json`) replace the generated chart for that song.
+- Charts authored in the admin editor replace the generated chart: `assets/charts/<level>.json` applies to every difficulty following its rules, and `assets/charts/<level>.<facil|normal|dificil|experto>.json` applies to one difficulty exactly as authored.
 - You can play any song stored on your device: it is analyzed in the browser to generate its chart.
 - After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up. Unopened chests are saved under Rewards on the title screen.
 - The shop sells color themes (Sunset, Ocean, Forest, Gold, Vaporwave). During a level the visual universe shifts every 20 seconds between classic, space, 3D, sketch and minimal styles; in the 3D universe the notes become balls bouncing inside a three.js room. Only a miss makes a sound during play: the music muffles and a string snaps.

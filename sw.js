@@ -1,4 +1,4 @@
-const CACHE = 'rhythm-circles-v19';
+const CACHE = 'rhythm-circles-v20';
 const SHELL = [
   './',
   'index.html',
@@ -26,7 +26,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || request.headers.has('range') || new URL(request.url).origin !== location.origin) return;
-  const isShell = request.mode === 'navigate' || /\.(html|css|js|webmanifest)$/.test(new URL(request.url).pathname);
+  const { pathname } = new URL(request.url);
+  const isShell = request.mode === 'navigate' || pathname.includes('/assets/charts/') || /\.(html|css|js|webmanifest)$/.test(pathname);
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(request, { ignoreSearch: true });
