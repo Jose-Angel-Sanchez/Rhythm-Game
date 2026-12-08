@@ -331,7 +331,7 @@ function previewSong() {
   clearTimeout(previewTimer);
   if (!audioUnlocked) return;
   previewTimer = setTimeout(() => {
-    loadSong(songPath(state === 'title' ? LEVELS[LEVELS.length - 1] : LEVELS[selectedLevel - 1]));
+    loadSong(songPath(state === 'title' ? LEVELS.find((l) => l.id === 'music8') : LEVELS[selectedLevel - 1]));
     analyzeSong(currentSong);
     audio.loop = true;
     audio.volume = settings.volume;

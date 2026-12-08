@@ -2,8 +2,8 @@
 
 ## Music
 
-- "Rock City Ransom" and "Downtown Destruction" by Ragnar Random, from the Rock Music Pack on OpenGameArt (https://opengameart.org/content/rock-music), CC0.
-- "Boss Fight" and "Stage 2" by Juhani Junkala, from Chiptune Adventures on OpenGameArt (https://opengameart.org/node/74001), CC0.
+- From the Rock Music Pack by Ragnar Random on OpenGameArt (https://opengameart.org/content/rock-music), CC0: "Rock City Ransom", "Downtown Destruction", "Groovy Goblins", "Hammer of the Berserker", "Last Spike", "Welcome to Warp Zone", "This Mad Gnosis", "Youthful Elf Seeking Adventure", "Castle Nosferatu", "Anarchy in the Toadstool Kingdom", "Cheap Speed Think Fast" and "Plutonian Thrash".
+- From Chiptune Adventures by Juhani Junkala on OpenGameArt (https://opengameart.org/node/74001), CC0: "Stage 1", "Stage 2" and "Boss Fight".
 - `piano-*` tracks: original synthesized arrangements of public domain works.
 - `music1` to `music8`: generated with Suno under its free plan, for demonstration only.
 

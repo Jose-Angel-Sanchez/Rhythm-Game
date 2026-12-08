@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneGrade, lanePoints, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
-  assert.equal(LEVELS.length, 20);
+  assert.equal(LEVELS.length, 31);
   assert.ok(LEVELS.slice(0, 8).every((l) => l.song.startsWith('assets/music/piano-') && l.tempo));
   assert.equal(LEVELS[8].song, 'assets/music/music1');
   assert.ok(LEVELS.every((l) => l.goal >= 100));

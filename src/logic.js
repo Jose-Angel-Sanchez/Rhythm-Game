@@ -19,6 +19,17 @@ const TRACKS = [
   ['rock-downtown', 'Downtown Destruction', 5, 0, 1050],
   ['arcade-boss', 'Boss Fight', 2, 120, 700],
   ['arcade-stage', 'Stage 2', 1, 60, 650],
+  ['arcade-stage1', 'Stage 1', 0, 100, 450],
+  ['rock-goblins', 'Groovy Goblins', 2, 140, 700],
+  ['rock-berserker', 'Hammer of the Berserker', 3, 0, 600],
+  ['rock-spike', 'Last Spike', 3, 30, 650],
+  ['rock-warp', 'Welcome to Warp Zone', 3, 190, 750],
+  ['rock-gnosis', 'This Mad Gnosis', 4, 300, 900],
+  ['rock-elf', 'Youthful Elf Seeking Adventure', 4, 220, 1300],
+  ['rock-nosferatu', 'Castle Nosferatu', 5, 350, 850],
+  ['rock-toadstool', 'Anarchy in the Toadstool Kingdom', 6, 90, 1500],
+  ['rock-speed', 'Cheap Speed Think Fast', 7, 10, 900],
+  ['rock-thrash', 'Plutonian Thrash', 7, 280, 1800],
 ];
 
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
