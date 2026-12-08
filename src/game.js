@@ -1,3 +1,4 @@
+import { petSvg, petImageUrl } from './pets.js';
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
 import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, PETS, UPGRADES, REVIVE_PRICE, rewardMultiplier, drainFactor, bonusItem, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
@@ -62,6 +63,13 @@ let modeIndex = 1;
 let noteLife = 1;
 let health = 1;
 let shieldsLeft = 0;
+let petBonus = null;
+let petRescue = null;
+let petSaved = false;
+let nextPetAt = 20;
+const petImage = new Image();
+const PET_SAVE_CHANCE = 0.25;
+const PET_BONUS_POINTS = 20;
 let revived = false;
 let failReason = '';
 let customLevel = null;
@@ -404,6 +412,11 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   noteLife = mode.life;
   health = 1;
   shieldsLeft = progress.upgrades.shield;
+  petBonus = null;
+  petRescue = null;
+  petSaved = false;
+  nextPetAt = 15 + Math.random() * 15;
+  petImage.src = petImageUrl(progress.pet);
   revived = false;
   goalReached = false;
   document.body.classList.toggle('theme-bts', Boolean(level.bts));
@@ -1020,8 +1033,89 @@ function ambient(dt) {
   }
 }
 
+function petName() {
+  return (PETS.find((p) => p.id === progress.pet) ?? PETS[0]).name.toUpperCase();
+}
+
+function updatePet(dt) {
+  if (petRescue) {
+    petRescue.t += dt;
+    if (petRescue.t > 1.4) petRescue = null;
+  }
+  if (!petBonus) {
+    if (elapsed < nextPetAt) return;
+    const size = Math.min(84, width * 0.2);
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    petBonus = { x: dir > 0 ? -size : width + size, y: 0, baseY: HUD_SPACE + size + Math.random() * Math.max(10, height * 0.45 - size), vx: (dir * width) / 3.4, size, r: size / 2, t: 0 };
+  }
+  petBonus.t += dt;
+  petBonus.x += petBonus.vx * dt;
+  petBonus.y = petBonus.baseY + Math.sin(petBonus.t * 5) * 14;
+  if (petBonus.x < -petBonus.size * 1.5 || petBonus.x > width + petBonus.size * 1.5) {
+    petBonus = null;
+    nextPetAt = elapsed + 25 + Math.random() * 20;
+  }
+}
+
+function catchPet() {
+  const p = petBonus;
+  petBonus = null;
+  nextPetAt = elapsed + 25 + Math.random() * 20;
+  score += PET_BONUS_POINTS;
+  health = Math.min(1, health + 0.15);
+  burst(p, 140, 26, 1.3);
+  popup(p.x, p.y - p.r, `¡${petName()}! +${PET_BONUS_POINTS}`, 140, 22);
+  flash = 0.5;
+  flashHue = 140;
+  updateHud();
+  if (!goalReached && score >= level.goal) {
+    goalReached = true;
+    banner('¡META SUPERADA!', 50, 1.6);
+  }
+}
+
+function drawPets() {
+  if (!petImage.complete || !petImage.naturalWidth) return;
+  ctx.save();
+  if (petBonus && state === 'playing') {
+    const { x, y, size } = petBonus;
+    const pulse = 1 + Math.sin(petBonus.t * 10) * 0.06;
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = '#ffd84a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.62 * pulse, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.drawImage(petImage, x - size / 2, y - size / 2, size, size);
+    ctx.fillStyle = '#ffd84a';
+    ctx.textAlign = 'center';
+    ctx.font = '900 11px Orbitron, "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('¡TÓCAME!', x, y + size * 0.62 + 12);
+  }
+  if (petRescue) {
+    const k = petRescue.t / 1.4;
+    const size = Math.min(110, width * 0.26);
+    const y = petRescue.y - k * height * 0.35;
+    ctx.globalAlpha = Math.max(0, 1 - k * k);
+    ctx.strokeStyle = '#7cf3ff';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#7cf3ff';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(petRescue.x, y, size * (0.6 + k * 0.5), 0, TAU);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.translate(petRescue.x, y);
+    ctx.rotate(k * TAU);
+    ctx.drawImage(petImage, -size / 2, -size / 2, size, size);
+  }
+  ctx.restore();
+}
+
 function update(dt) {
   elapsed += dt;
+  updatePet(dt);
   if (clockBase > 0 && !level.shuffle && audio.paused && audio.currentTime === 0 && elapsed >= clockBase) playAudio();
   const now = songTime();
   if (level.shuffle) {
@@ -1093,9 +1187,11 @@ function findSphere(x, y) {
     const lane = Math.min(LANES - 1, Math.max(0, Math.floor((x - laneLeft()) / laneWidth())));
     laneFlash[lane] = performance.now();
     const now = songTime();
-    return spheres
-      .filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane && isLaneHitWindow(s.time, now))
-      .sort((a, b) => b.y - a.y)[0] || null;
+    const half = Math.min((laneWidth() - 8) * 1.25, (hitY() - HUD_SPACE) * 0.2) / 2 + 12;
+    const open = spheres
+      .filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane && isLaneHitWindow(s.time, now, fallTime()))
+      .sort((a, b) => b.y - a.y);
+    return open.find((s) => Math.abs(y - s.y) <= half) || open.find((s) => !s.bomb) || null;
   }
   let found = null;
   for (const s of spheres) {
@@ -1130,12 +1226,16 @@ function hit(event) {
   if (!activePointers.has(event.pointerId) && activePointers.size >= MAX_POINTERS) return;
   activePointers.add(event.pointerId);
   const point = view.inverse().transformPoint(new DOMPoint(event.clientX, event.clientY));
+  if (petBonus && Math.hypot(point.x - petBonus.x, point.y - petBonus.y) < petBonus.size * 0.62) {
+    catchPet();
+    return;
+  }
   const s = findSphere(point.x, point.y);
   if (!s) return;
   const lanes = playStyle === 'lanes';
   const now = songTime();
   const reaction = now - s.time + (lanes ? 0 : CIRCLE_LEAD);
-  if (lanes && !isLaneHitWindow(s.time, now)) return;
+  if (lanes && !isLaneHitWindow(s.time, now, fallTime())) return;
   if (s.bomb) {
     removeSphere(s);
     score = Math.max(0, score - 1);
@@ -1225,6 +1325,12 @@ function damage(amount) {
   if (shieldsLeft > 0) {
     shieldsLeft -= 1;
     banner(`ESCUDO · ${shieldsLeft}`, 190, 0.7);
+    return;
+  }
+  if (!petSaved && state === 'playing' && Math.random() < PET_SAVE_CHANCE) {
+    petSaved = true;
+    petRescue = { t: 0, x: width / 2, y: hitY() - 40 };
+    banner(`¡${petName()} TE PROTEGIÓ!`, 140, 1.3);
     return;
   }
   health = Math.max(0, health - amount * drainFactor(progress.upgrades.battery));
@@ -1625,24 +1731,9 @@ function buyRevive() {
   renderShop();
 }
 
-const PET_PARTS = {
-  beat: ['<path class="mascot-band" d="M22 58a38 38 0 0 1 76 0"/><rect class="mascot-cup" x="12" y="52" width="16" height="26" rx="6"/><rect class="mascot-cup" x="92" y="52" width="16" height="26" rx="6"/>', ''],
-  nota: ['<path class="mascot-ear" d="M28 40 34 10l22 20Zm64 0-6-30-22 20Z"/>', ''],
-  robo: ['<path class="mascot-band" d="M60 30V14"/><circle class="mascot-tip" cx="60" cy="11" r="6"/>', '<rect class="mascot-visor" x="32" y="52" width="56" height="20" rx="10"/>'],
-  draco: ['<path class="mascot-wing" d="M28 62 2 40l8 40Zm64 0 26-22-8 40Z"/><path class="mascot-horn" d="M38 40 32 12l18 22Zm44 0 6-28-18 22Z"/>', ''],
-  astro: ['', '<circle class="mascot-helmet" cx="60" cy="64" r="46"/><path class="mascot-shine" d="M30 46a34 34 0 0 1 18-18"/>'],
-  rey: ['', '<path class="mascot-crown" d="M34 36 40 12l12 14 8-18 8 18 12-14 6 24Z"/>'],
-};
-const MOUTHS = { idle: 'M50 80q10 7 20 0', happy: 'M46 78q14 16 28 0Z', sad: 'M50 86q10-8 20 0' };
-
-function petSvg(id, mood) {
-  const [back, front] = PET_PARTS[id] ?? PET_PARTS.beat;
-  return `${back}<circle class="mascot-body" cx="60" cy="66" r="36"/><ellipse class="mascot-eye" cx="47" cy="62" rx="5" ry="7"/><ellipse class="mascot-eye" cx="73" cy="62" rx="5" ry="7"/><circle class="mascot-cheek" cx="38" cy="76" r="5"/><circle class="mascot-cheek" cx="82" cy="76" r="5"/><path class="mascot-mouth" d="${MOUTHS[mood] ?? MOUTHS.idle}"/>${front}`;
-}
-
 function renderPets() {
-  document.querySelectorAll('svg.mascot').forEach((svg) => {
-    svg.innerHTML = petSvg(progress.pet, svg.dataset.mood);
+  document.querySelectorAll('svg.mascot:not(.shop-pet)').forEach((svg, index) => {
+    svg.innerHTML = petSvg(progress.pet, svg.dataset.mood, `m${index}`);
     svg.dataset.pet = progress.pet;
   });
 }
@@ -1652,7 +1743,7 @@ function renderShop() {
     const owned = progress.pets.includes(pet.id);
     const active = progress.pet === pet.id;
     return `<div class="shop-item pet-item">
-      <svg class="mascot shop-pet" data-mood="idle" viewBox="0 0 120 120" aria-hidden="true">${petSvg(pet.id, 'idle')}</svg>
+      <svg class="mascot shop-pet" data-mood="idle" viewBox="0 0 120 120" aria-hidden="true">${petSvg(pet.id, 'idle', 'shop')}</svg>
       <div><strong>${pet.name}</strong><small>${active ? 'Te acompaña' : pet.description}</small></div>
       <button class="btn primary" type="button" data-buy-pet="${pet.id}" ${active || (!owned && !canBuy(pet)) ? 'disabled' : ''}>${active ? 'Activa' : owned ? 'Elegir' : priceText(pet)}</button>
     </div>`;
@@ -2122,6 +2213,7 @@ function render(dt) {
     if (!spheres[i].ambient) paintNote(spheres[i], now);
   }
   if (state === 'title') drawVisualizer();
+  drawPets();
   drawEffects(dt);
   ctx.restore();
   if (flash > 0) {

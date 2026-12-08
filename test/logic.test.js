@@ -53,6 +53,8 @@ test('falling notes forgive small timing offsets', () => {
   assert.equal(isLaneHitWindow(10, 10.25), true);
   assert.equal(isLaneHitWindow(10, 9.74), false);
   assert.equal(isLaneHitWindow(10, 10.26), false);
+  assert.equal(isLaneHitWindow(10, 8.6, 1.5), true);
+  assert.equal(isLaneHitWindow(10, 8.4, 1.5), false);
   assert.equal(laneGrade(0.05), 'perfect');
   assert.equal(laneGrade(-0.12), 'great');
   assert.equal(laneGrade(0.22), 'good');

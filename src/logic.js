@@ -107,9 +107,9 @@ export function laneGrade(offset) {
   return distance <= 0.16 ? 'great' : 'good';
 }
 
-export function isLaneHitWindow(noteTime, currentTime) {
+export function isLaneHitWindow(noteTime, currentTime, fallDuration = LANE_WINDOW) {
   const offset = currentTime - noteTime;
-  return offset >= -LANE_WINDOW && offset <= LANE_WINDOW;
+  return offset >= -Math.max(LANE_WINDOW, fallDuration) && offset <= LANE_WINDOW;
 }
 
 export function lanePoints(offset, fallDuration = LANE_WINDOW) {

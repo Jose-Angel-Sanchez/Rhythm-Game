@@ -2392,50 +2392,10 @@ svg.lucide.solid {
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
 }
 
-.mascot-body {
-  fill: var(--accent);
-}
-
-.mascot-ear {
-  fill: var(--accent);
-  stroke: var(--on-accent);
-  stroke-width: 3;
-  stroke-linejoin: round;
-}
-
-.mascot-band {
-  fill: none;
-  stroke: var(--text);
-  stroke-width: 7;
-  stroke-linecap: round;
-}
-
-.mascot-cup {
-  fill: var(--text);
-}
-
 .mascot-eye {
-  fill: var(--on-accent);
   transform-box: fill-box;
   transform-origin: center;
   animation: blink 4s infinite;
-}
-
-.mascot-cheek {
-  fill: #ff7aa2;
-  opacity: 0.6;
-}
-
-.mascot-mouth {
-  fill: var(--on-accent);
-  stroke: var(--on-accent);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.mascot[data-mood="idle"] .mascot-mouth,
-.mascot[data-mood="sad"] .mascot-mouth {
-  fill: none;
 }
 
 .mascot[data-mood="idle"] {
@@ -3603,14 +3563,14 @@ body.theme-light .play-orb-core {
 
 .pet-item {
   display: grid;
-  grid-template-columns: 52px 1fr auto;
+  grid-template-columns: 64px 1fr auto;
   column-gap: 16px;
   align-items: center;
   gap: 10px;
 }
 
 .shop-pet {
-  width: 52px;
+  width: 64px;
   filter: none;
 }
 
@@ -3636,47 +3596,6 @@ body.theme-light .play-orb-core {
 .count {
   margin-left: 6px;
   color: var(--accent);
-}
-
-.mascot-tip,
-.mascot-horn,
-.mascot-crown {
-  fill: var(--gold);
-  stroke: var(--on-accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.mascot-visor {
-  fill: color-mix(in srgb, var(--accent-2) 55%, #02040a);
-  stroke: var(--text);
-  stroke-width: 2.5;
-  opacity: 0.92;
-}
-
-.mascot-wing {
-  fill: color-mix(in srgb, var(--accent) 55%, var(--accent-2));
-  stroke: var(--on-accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.mascot-helmet {
-  fill: color-mix(in srgb, var(--accent) 12%, transparent);
-  stroke: var(--text);
-  stroke-width: 3;
-}
-
-.mascot-shine {
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: 4;
-  stroke-linecap: round;
-  opacity: 0.7;
-}
-
-.mascot[data-pet="robo"] .mascot-eye {
-  fill: var(--accent);
 }
 
 .mode {
