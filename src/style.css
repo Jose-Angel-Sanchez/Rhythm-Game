@@ -2014,3 +2014,40 @@ body.theme-bts {
   --on-accent: #12001f;
   --gold: #c9a7ff;
 }
+
+.panel,
+.dock,
+.profile,
+.volume-pill,
+.icon-btn,
+.btn:not(.primary),
+.mode,
+.pick,
+.own-song,
+.gift-btn,
+.sheet-close {
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: url(#liquid) blur(8px) saturate(190%) brightness(1.08);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.38),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 24px rgba(255, 255, 255, 0.07),
+    var(--shadow);
+}
+
+.panel::before,
+.dock::before,
+.profile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), transparent 38%, transparent 62%, rgba(255, 255, 255, 0.08));
+  pointer-events: none;
+}
+
+.dock,
+.profile {
+  position: relative;
+}
