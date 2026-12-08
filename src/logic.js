@@ -250,22 +250,23 @@ export const DEFAULT_TEMPO = { period: 0.5, phase: 0 };
 export function onsetEnvelope(samples, sampleRate, hop = 512) {
   const frames = Math.floor(samples.length / hop);
   const envelope = new Float32Array(frames);
-  const alpha = 1 - Math.exp((-2 * Math.PI * 150) / sampleRate);
+  const alpha = 1 - Math.exp((-2 * Math.PI * 2500) / sampleRate);
   let low = 0;
-  let previousLow = 0;
+  let previousHigh = 0;
   let previousFull = 0;
   for (let f = 0; f < frames; f++) {
-    let lowEnergy = 0;
+    let highEnergy = 0;
     let fullEnergy = 0;
     for (let i = f * hop, end = i + hop; i < end; i++) {
       low += alpha * (samples[i] - low);
-      lowEnergy += low * low;
+      const high = samples[i] - low;
+      highEnergy += high * high;
       fullEnergy += samples[i] * samples[i];
     }
-    const lowLog = Math.log1p(1000 * Math.sqrt(lowEnergy / hop));
+    const highLog = Math.log1p(1000 * Math.sqrt(highEnergy / hop));
     const fullLog = Math.log1p(1000 * Math.sqrt(fullEnergy / hop));
-    envelope[f] = Math.max(0, lowLog - previousLow) + 0.5 * Math.max(0, fullLog - previousFull);
-    previousLow = lowLog;
+    envelope[f] = Math.max(0, highLog - previousHigh) + 0.5 * Math.max(0, fullLog - previousFull);
+    previousHigh = highLog;
     previousFull = fullLog;
   }
   let mean = 0;
