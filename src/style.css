@@ -1845,3 +1845,172 @@ body.theme-light .icon-moon {
     max-height: 94dvh;
   }
 }
+
+.hud {
+  top: max(6px, env(safe-area-inset-top));
+  left: 8px;
+  right: 8px;
+  width: auto;
+  gap: 12px;
+  padding: 4px 4px 4px 12px;
+  border: 0;
+  background: color-mix(in srgb, var(--glass) 55%, transparent);
+  box-shadow: none;
+  transform: none;
+}
+
+.hud .hud-label,
+.hud .hud-block:has(#hud-time),
+.hud .hud-block:has(#hud-level) {
+  display: none;
+}
+
+.hud strong,
+.hud-progress-text {
+  font-size: 0.8rem;
+}
+
+.hud .bar {
+  height: 3px;
+}
+
+.hud .health {
+  height: 3px;
+  margin-top: 3px;
+}
+
+#pause-btn {
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+}
+
+.sheet.shop {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(88vw, 380px);
+  max-height: none;
+  height: 100dvh;
+  padding-top: max(24px, env(safe-area-inset-top));
+  border-radius: 0 var(--r-lg) var(--r-lg) 0;
+  transform: none;
+  animation: drawer-in 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+}
+
+.shop-item {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--glass-edge);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.shop-item strong,
+.shop-balance,
+.sheet h2 {
+  text-shadow: 0 2px 14px color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+.profile-level {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.profile-level img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-level img:not([hidden]) + span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 1px 0;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.55rem;
+}
+
+.profile-name {
+  font-size: 0.75rem;
+  color: var(--muted);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar-pick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.avatar-pick img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--glass);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.field input {
+  padding: 12px 14px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-sm);
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.chests:not(.picking) .pick {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 50%, transparent), 0 0 24px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.chests:not(.picking) .pick .pick-glow {
+  --tier: rgba(255, 214, 10, 0.55);
+  opacity: 1;
+  animation: glow-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes glow-breathe {
+  50% { opacity: 0.35; }
+}
+
+body.theme-bts {
+  --bg: #0d0018;
+  --glass: rgba(80, 30, 140, 0.35);
+  --glass-strong: rgba(40, 10, 70, 0.8);
+  --glass-edge: rgba(200, 160, 255, 0.35);
+  --accent: #c9a7ff;
+  --on-accent: #12001f;
+  --gold: #c9a7ff;
+}

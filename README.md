@@ -19,10 +19,11 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
 - Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
 - The first 8 levels are classical piano pieces played at their natural tempo, with drums that build up and variations on each repeat; their notes are charted from the score itself (`piano-*.json`), so every circle lands on a played note; levels 9 to 16 use the original soundtrack.
-- Before each level you pick a difficulty (Easy, Normal, Hard, Expert). Hard and Expert are bought in the shop and multiply the points you earn; locked songs can be bought there too.
-- Like Guitar Hero, every miss muffles the music and drains your energy. Running out of energy, or reaching the end of the song before the goal, fails the level.
+- Before each level you pick a difficulty: Easy (single notes, sparse), Normal (adds holds, up to 2 singles at once), Hard (holds, bombs, up to 4 singles) or Expert (fast singles and bombs, no holds). Hard and Expert are bought in the shop and multiply the points you earn; locked songs can be bought there too.
+- Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
 - You can play any song stored on your device: it is analyzed in the browser to generate its chart.
-- After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up.
+- After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up. Unopened chests are saved under Rewards on the title screen.
+- A player profile (name and photo) is stored locally in a versioned format ready to sync with a future online account.
 - Best times, stars, points, volume and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
 

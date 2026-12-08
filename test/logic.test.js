@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
   assert.equal(LEVELS.length, 16);
@@ -12,12 +12,24 @@ test('piano songs come first and every level has a goal and price', () => {
 });
 
 test('spawn upgrade adds notes without changing the song tempo', () => {
-  const base = chartOptions(LEVELS[4], 0);
-  const boosted = chartOptions(LEVELS[4], 3);
+  const base = chartOptions(LEVELS[4], MODES[0]);
+  const boosted = chartOptions(LEVELS[4], MODES[2]);
   assert.ok(boosted.density > base.density);
   assert.ok(boosted.minGap < base.minGap);
   assert.ok(boosted.subdivision >= base.subdivision);
   assert.equal(boosted.tempo, base.tempo);
+});
+
+test('difficulties follow their note rules', () => {
+  const [easy, normal, hard, expert] = MODES.map((m) => chartOptions(LEVELS[12], m));
+  assert.equal(easy.holdEvery, 0);
+  assert.equal(easy.bombEvery, 0);
+  assert.ok(normal.holdEvery > 0);
+  assert.equal(normal.bombEvery, 0);
+  assert.ok(hard.holdEvery > 0 && hard.bombEvery > 0);
+  assert.equal(expert.holdEvery, 0);
+  assert.ok(expert.bombEvery > 0);
+  assert.deepEqual(MODES.map((m) => m.maxSingles), [1, 2, 4, 6]);
 });
 
 test('stars follow accuracy', () => {

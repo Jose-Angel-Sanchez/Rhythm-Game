@@ -46,8 +46,12 @@
   </button>
 
   <div class="profile" id="profile" hidden>
-    <span class="profile-level" id="profile-level">Nv 1</span>
+    <button class="profile-level" id="profile-open" type="button" aria-label="Editar perfil" aria-controls="profile-sheet">
+      <img id="profile-avatar" alt="" hidden>
+      <span id="profile-level">Nv 1</span>
+    </button>
     <span class="profile-body">
+      <span class="profile-name" id="profile-name">Jugador</span>
       <span class="profile-total" id="profile-total">0 pts</span>
       <span class="xp" role="progressbar" aria-label="Experiencia" aria-valuemin="0" aria-valuemax="100" id="xp-bar"><span id="xp-fill"></span></span>
     </span>
@@ -101,6 +105,22 @@
     <p class="near-miss" id="gift-near" hidden></p>
   </div>
 
+  <div class="panel sheet" id="profile-sheet" hidden role="dialog" aria-labelledby="profile-title">
+    <button class="sheet-close" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <h2 id="profile-title">Tu perfil</h2>
+    <p class="sheet-meta">Se guarda en este dispositivo.</p>
+    <label class="avatar-pick">
+      <img id="profile-preview" alt="Foto de perfil">
+      <span>Cambiar foto</span>
+      <input type="file" id="avatar-input" accept="image/*" hidden>
+    </label>
+    <label class="field">
+      <span>Nombre de usuario</span>
+      <input id="name-input" maxlength="20" autocomplete="nickname" spellcheck="false">
+    </label>
+    <button class="btn primary" id="profile-save" type="button">Guardar perfil</button>
+  </div>
+
   <div class="scrim" id="scrim" hidden></div>
 
   <section class="screen menu-screen title-screen" data-screen="title" aria-labelledby="title-heading">
@@ -115,7 +135,7 @@
     </button>
     <button class="gift-btn" id="gift-btn" type="button" aria-controls="gift">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9Zm-1-4h18v3H3V7Zm8 0h2v14h-2V7Zm1 0c-1.5-3-5-4-5.5-1.5S10 7 12 7Zm0 0c1.5-3 5-4 5.5-1.5S14 7 12 7Z"/></svg>
-      <span id="gift-text">Cofre gratis</span>
+      <span id="gift-text">Recompensas</span>
     </button>
     <p class="hint" id="title-hint">Toca la pantalla para activar la música</p>
     <nav class="dock" aria-label="Opciones">

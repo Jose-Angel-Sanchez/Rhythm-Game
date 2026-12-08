@@ -8,7 +8,7 @@ const screens = Object.fromEntries([...document.querySelectorAll('[data-screen]'
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
 const TAU = Math.PI * 2;
-const HUD_SPACE = 92;
+const HUD_SPACE = 56;
 const BARS = 72;
 const MAX_POINTERS = 4;
 const END_DURATION = 2.2;
@@ -59,6 +59,10 @@ let noteLife = 1;
 let health = 1;
 let failReason = '';
 let customLevel = null;
+let goalReached = false;
+let pendingChest = 0;
+let profile = localRecords.getProfile();
+let dailyAfterHowto = false;
 let pendingCustom = null;
 let filter = null;
 let duck = null;
@@ -105,7 +109,7 @@ function applyTheme() {
   palette = {
     light,
     bg: getComputedStyle(document.body).getPropertyValue('--bg').trim(),
-    lum: light ? 46 : 62,
+    lum: light ? 34 : 62,
     sat: light ? 85 : 0,
     text: light ? '#15122a' : '#ffffff',
   };
@@ -129,6 +133,11 @@ function resize() {
 }
 
 function show(name) {
+  if (state === 'results' && name !== 'results') stashChest();
+  if (['title', 'select'].includes(name) && document.body.classList.contains('theme-bts')) {
+    document.body.classList.remove('theme-bts');
+    applyTheme();
+  }
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   $('hud').hidden = !['playing', 'countdown', 'pause', 'ending'].includes(name);
   $('profile').hidden = !['title', 'select'].includes(name);
@@ -320,6 +329,9 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   mode = MODES[modeIndex];
   noteLife = noteLife * mode.life;
   health = 1;
+  goalReached = false;
+  document.body.classList.toggle('theme-bts', Boolean(level.bts));
+  applyTheme();
   clearMuffle();
   audio.playbackRate = 1;
   spheres = [];
@@ -353,7 +365,7 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   const ready = Promise.all([analyzeSong(currentSong), sheetRequest]).then(([result, sheet]) => {
     analysis = result || fallbackAnalysis();
     if (level.tempo) analysis = { ...analysis, tempo: level.tempo };
-    const options = chartOptions(level, mode.boost);
+    const options = chartOptions(level, mode);
     chart = sheet
       ? chartFromNotes(sheet.notes, analysis.tempo, options)
       : buildChart(analysis.envelope, analysis.hopSeconds, analysis.tempo, options, analysis.duration);
@@ -421,23 +433,37 @@ function notePosition(nx, ny, r) {
 function spawnNote(note) {
   const small = Math.min(width, height) < 600;
   const r = small ? 28 : 36;
+  const singles = spheres.filter((s) => !s.ambient && !s.hold && !s.bomb).length;
+  if (!note.hold && !note.bomb && singles >= mode.maxSingles) return;
+  let nx = note.x;
+  let ny = note.y;
+  let position = notePosition(nx, ny, r);
+  const crowded = () => spheres.some((o) => !o.ambient && Math.hypot(o.x - position.x, o.y - position.y) < o.r + r + 28);
+  for (let attempt = 0; attempt < 30 && crowded(); attempt++) {
+    nx = 0.06 + Math.random() * 0.88;
+    ny = 0.06 + Math.random() * 0.88;
+    position = notePosition(nx, ny, r);
+  }
+  if (crowded()) return;
   spheres.push({
     ...note,
-    nx: note.x,
-    ny: note.y,
-    ...notePosition(note.x, note.y, r),
+    nx,
+    ny,
+    ...position,
     r,
-    hue: note.bomb ? 350 : level.hue + (Math.random() - 0.5) * 70,
+    hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : level.hue + (Math.random() - 0.5) * 70,
     born: songTime(),
     heldBy: undefined,
     progress: 0,
   });
 }
 
+const AMBIENT_SHAPES = ['ring', 'triangle', 'plus', 'square', 'wave'];
+
 function createAmbientSphere() {
-  const r = 26 + Math.random() * 14;
+  const r = 18 + Math.random() * 30;
   const angle = Math.random() * TAU;
-  const speed = 20 + Math.random() * 25;
+  const speed = 8 + Math.random() * 16;
   return {
     x: r + Math.random() * Math.max(1, width - 2 * r),
     y: r + Math.random() * Math.max(1, height - 2 * r),
@@ -446,7 +472,9 @@ function createAmbientSphere() {
     vy: Math.sin(angle) * speed,
     hue: 185 + Math.random() * 100,
     age: 0,
-    life: 8 + Math.random() * 6,
+    life: 10 + Math.random() * 8,
+    shape: AMBIENT_SHAPES[Math.floor(Math.random() * AMBIENT_SHAPES.length)],
+    spin: (Math.random() - 0.5) * 0.8,
     ambient: true,
   };
 }
@@ -504,7 +532,8 @@ function update(dt) {
     }
   }
   if ((noteIndex >= chart.length && spheres.length === 0 && chart.length && now > chart[chart.length - 1].time + 1.5) || audio.ended) {
-    failLevel('La canción terminó antes de llegar a la meta.');
+    if (goalReached) endLevel();
+    else failLevel('La canción terminó antes de llegar a la meta.');
     return;
   }
   updateHud();
@@ -597,7 +626,7 @@ function award(s, grade, base, label) {
   maxCombo = Math.max(maxCombo, combo);
   const multiplier = multiplierFor(combo);
   const points = base * multiplier;
-  health = Math.min(1, health + 0.02);
+  health = Math.min(1, health + 0.03);
   if (filter && health >= 0.35) filter.frequency.setTargetAtTime(20000, audioContext.currentTime, 0.2);
   score += points;
   if (grade === 'perfect') perfects += 1;
@@ -615,7 +644,12 @@ function award(s, grade, base, label) {
   }
   if (multiplier > multiplierFor(combo - 1)) banner(`FIEBRE ×${multiplier}`, 50, 1.4);
   updateHud();
-  if (score >= level.goal) endLevel();
+  if (!goalReached && score >= level.goal) {
+    goalReached = true;
+    banner('¡META SUPERADA!', 50, 1.6);
+    flash = 0.6;
+    flashHue = 50;
+  }
 }
 
 function miss(s, label) {
@@ -727,7 +761,11 @@ function completeLevel() {
   $('results-streak').textContent = `Racha de ${progress.wins} victorias: puntos ×${bonus.toFixed(1)}`;
   $('results-levelup').hidden = true;
   showLevelUp(levelBefore);
-  chestPicker($('chests'), $('chest-label'), $('chest-near'), Math.round(earned * 0.5), () => showLevelUp(levelBefore));
+  pendingChest = Math.round(earned * 0.5);
+  chestPicker($('chests'), $('chest-label'), $('chest-near'), pendingChest, () => {
+    pendingChest = 0;
+    showLevelUp(levelBefore);
+  });
   const last = level.custom || level.number === LEVELS.length;
   const starsEl = $('results-stars');
   $('results-level').textContent = levelName();
@@ -824,10 +862,47 @@ function chestPicker(box, label, near, base, onPicked) {
   };
 }
 
+function stashChest() {
+  if (!pendingChest) return;
+  progress.chests.push(pendingChest);
+  pendingChest = 0;
+  localRecords.saveProgress(progress);
+  updateGift();
+}
+
+function rewardCount() {
+  return progress.chests.length + ((progress.freeAt || 0) <= Date.now() ? 1 : 0);
+}
+
 function updateGift() {
   const left = (progress.freeAt || 0) - Date.now();
-  $('gift-btn').classList.toggle('ready', left <= 0);
-  $('gift-text').textContent = left <= 0 ? 'Abre tu cofre gratis' : `Cofre gratis en ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+  const count = rewardCount();
+  $('gift-btn').classList.toggle('ready', count > 0);
+  $('gift-text').textContent = count > 0 ? `Recompensas (${count})` : `Cofre gratis en ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+}
+
+function renderPlayer() {
+  $('profile-name').textContent = profile.name;
+  $('profile-avatar').hidden = !profile.avatar;
+  if (profile.avatar) $('profile-avatar').src = profile.avatar;
+}
+
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const size = 128;
+      const canvasEl = document.createElement('canvas');
+      canvasEl.width = size;
+      canvasEl.height = size;
+      const side = Math.min(image.width, image.height);
+      canvasEl.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(image.src);
+      resolve(canvasEl.toDataURL('image/jpeg', 0.82));
+    };
+    image.onerror = reject;
+    image.src = URL.createObjectURL(file);
+  });
 }
 
 function spawnCoins(box, count) {
@@ -918,7 +993,7 @@ function toggleShop(open) {
   } else closeSheets();
 }
 
-const SHEETS = ['shop', 'howto', 'difficulty', 'gift', 'daily'];
+const SHEETS = ['shop', 'howto', 'difficulty', 'gift', 'daily', 'profile-sheet'];
 
 function openSheet(id) {
   for (const other of SHEETS) if (other !== id) $(other).hidden = true;
@@ -930,6 +1005,10 @@ function openSheet(id) {
 function closeSheets() {
   for (const id of SHEETS) if (id !== 'daily') $(id).hidden = true;
   $('scrim').hidden = $('daily').hidden;
+  if (dailyAfterHowto) {
+    dailyAfterHowto = false;
+    checkDaily();
+  }
 }
 
 function openDifficulty(custom = null) {
@@ -1114,16 +1193,30 @@ function drawVisualizer() {
 
 
 function drawAmbient(s) {
-  const fade = Math.min(1, s.age / 0.5, (s.life - s.age) / 0.6);
-  ctx.globalAlpha = Math.max(0, fade) * 0.5;
-  const glow = ctx.createRadialGradient(s.x, s.y, s.r * 0.1, s.x, s.y, s.r * 1.6);
-  glow.addColorStop(0, `hsla(${s.hue}, ${palette.sat}%, ${palette.lum}%, 0.8)`);
-  glow.addColorStop(1, `hsla(${s.hue}, ${palette.sat}%, ${palette.lum}%, 0)`);
-  ctx.fillStyle = glow;
+  const fade = Math.max(0, Math.min(1, s.age / 1.5, (s.life - s.age) / 1.5));
+  ctx.save();
+  ctx.globalAlpha = fade * 0.32;
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.age * s.spin);
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = `hsl(${s.hue}, ${palette.sat}%, ${palette.lum}%)`;
   ctx.beginPath();
-  ctx.arc(s.x, s.y, s.r * 1.6, 0, TAU);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  const r = s.r;
+  if (s.shape === 'ring') ctx.arc(0, 0, r, 0, TAU);
+  else if (s.shape === 'triangle') {
+    for (let i = 0; i < 3; i++) ctx.lineTo(Math.cos((i / 3) * TAU - Math.PI / 2) * r, Math.sin((i / 3) * TAU - Math.PI / 2) * r);
+    ctx.closePath();
+  } else if (s.shape === 'plus') {
+    ctx.moveTo(-r * 0.6, 0);
+    ctx.lineTo(r * 0.6, 0);
+    ctx.moveTo(0, -r * 0.6);
+    ctx.lineTo(0, r * 0.6);
+  } else if (s.shape === 'square') ctx.rect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4);
+  else for (let i = 0; i <= 16; i++) ctx.lineTo(-r + (i / 16) * r * 2, Math.sin(i * 0.8 + s.age * 2) * r * 0.25);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawNote(s, now) {
@@ -1394,22 +1487,53 @@ $('own-song').addEventListener('change', () => {
   if (!file) return;
   if (customLevel) URL.revokeObjectURL(customLevel.src);
   const src = URL.createObjectURL(file);
-  customLevel = { number: 0, id: 'custom', custom: true, src, song: src, goal: 400, difficulty: file.name.replace(/\.[^.]+$/, '').slice(0, 40), hue: 200, tier: 3, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
+  const bts = /(^|[^a-z])bts([^a-z]|$)/i.test(file.name);
+  customLevel = { number: 0, id: 'custom', custom: true, bts, src, song: src, goal: 400, difficulty: file.name.replace(/\.[^.]+$/, '').slice(0, 40), hue: bts ? 275 : 200, tier: 3, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
   $('own-song').value = '';
   unlockAudio();
   openDifficulty(customLevel);
 });
 $('gift-btn').addEventListener('click', () => {
-  if ((progress.freeAt || 0) > Date.now()) {
+  if (!rewardCount()) {
     tone(220, 0.1, 'triangle', 0.08);
     return;
   }
   openSheet('gift');
+  if (progress.chests.length) {
+    const base = progress.chests.shift();
+    localRecords.saveProgress(progress);
+    $('gift-title').textContent = `Cofre guardado (${progress.chests.length} más)`;
+    chestPicker($('gift-chests'), $('gift-label'), $('gift-near'), base, updateGift);
+    return;
+  }
+  $('gift-title').textContent = 'Cofre gratis';
   chestPicker($('gift-chests'), $('gift-label'), $('gift-near'), 150 + 40 * playerLevel(progress.total).level, () => {
     progress.freeAt = Date.now() + FREE_CHEST_MS;
     localRecords.saveProgress(progress);
     updateGift();
   });
+});
+$('profile-open').addEventListener('click', () => {
+  $('name-input').value = profile.name;
+  $('profile-preview').src = profile.avatar || 'icons/icon-192.png';
+  openSheet('profile-sheet');
+});
+$('avatar-input').addEventListener('change', async () => {
+  const file = $('avatar-input').files[0];
+  $('avatar-input').value = '';
+  if (!file) return;
+  try {
+    $('profile-preview').src = await shrinkImage(file);
+  } catch {
+    tone(160, 0.2, 'sawtooth', 0.06);
+  }
+});
+$('profile-save').addEventListener('click', () => {
+  const preview = $('profile-preview').src;
+  profile = { ...profile, name: $('name-input').value.trim().slice(0, 20) || 'Jugador', avatar: preview.startsWith('data:image/') ? preview : profile.avatar };
+  localRecords.saveProfile(profile);
+  renderPlayer();
+  closeSheets();
 });
 setInterval(updateGift, 1000);
 $('fullscreen-btn').addEventListener('click', toggleFullscreen);
@@ -1473,9 +1597,14 @@ resize();
 const records = localRecords.getAllRecords();
 selectedLevel = Math.max(...LEVELS.filter((l) => isUnlocked(l.number, records, progress.owned)).map((l) => l.number));
 renderProfile();
+renderPlayer();
 updateGift();
 show('title');
-checkDaily();
+if (!localStorage.getItem('rhythmGameSeenHowto')) {
+  localStorage.setItem('rhythmGameSeenHowto', '1');
+  dailyAfterHowto = true;
+  toggleHowto(true);
+} else checkDaily();
 requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

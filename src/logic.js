@@ -34,10 +34,10 @@ export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], ind
 }));
 
 export const MODES = [
-  { name: 'Fácil', boost: 0, life: 1.25, reward: 1, drain: 0.06, price: 0, minPlayer: 1 },
-  { name: 'Normal', boost: 1, life: 1, reward: 1.5, drain: 0.08, price: 0, minPlayer: 1 },
-  { name: 'Difícil', boost: 2, life: 0.85, reward: 2, drain: 0.1, price: 15000, minPlayer: 5 },
-  { name: 'Experto', boost: 3, life: 0.7, reward: 3, drain: 0.12, price: 45000, minPlayer: 10 },
+  { name: 'Fácil', boost: 0, gap: 1.6, life: 1.3, reward: 1, drain: 0.035, holds: false, bombs: false, maxSingles: 1, price: 0, minPlayer: 1 },
+  { name: 'Normal', boost: 1, gap: 1, life: 1.1, reward: 1.5, drain: 0.045, holds: true, bombs: false, maxSingles: 2, price: 0, minPlayer: 1 },
+  { name: 'Difícil', boost: 2, gap: 1, life: 0.95, reward: 2, drain: 0.055, holds: true, bombs: true, maxSingles: 4, price: 15000, minPlayer: 5 },
+  { name: 'Experto', boost: 3, gap: 1, life: 0.75, reward: 3, drain: 0.065, holds: false, bombs: true, maxSingles: 6, price: 45000, minPlayer: 10 },
 ];
 
 export const FREE_CHEST_MS = 10 * 60 * 1000;
@@ -52,14 +52,17 @@ export function customGoal(chart, duration) {
   return Math.max(200, Math.round((notes * 6) / 50) * 50);
 }
 
-export function chartOptions(level, boost = 0) {
+export function chartOptions(level, mode = MODES[1]) {
+  const { boost } = mode;
   const density = Math.min(0.9, 0.6 + level.tier * 0.045);
   const minGap = Math.max(0.14, 0.34 - level.tier * 0.03);
   return {
     ...level,
     subdivision: boost >= 2 ? 4 : 2,
     density: Math.min(0.97, density + boost * 0.08),
-    minGap: minGap * (1 - boost * 0.18),
+    minGap: minGap * (1 - boost * 0.18) * mode.gap,
+    holdEvery: mode.holds ? level.holdEvery : 0,
+    bombEvery: mode.bombs ? Math.max(6, level.bombEvery || 10) : 0,
     seed: level.number * 97,
   };
 }

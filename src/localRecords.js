@@ -41,9 +41,10 @@ function getProgress() {
       mode: Number.isInteger(saved.mode) ? saved.mode : 1,
       wins: Number(saved.wins) || 0,
       freeAt: Number(saved.freeAt) || 0,
+      chests: Array.isArray(saved.chests) ? saved.chests.filter(Number.isFinite) : [],
     };
   } catch {
-    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0, mode: 1, wins: 0, freeAt: 0 };
+    return { total: 0, bestStars: {}, streak: 0, lastDaily: '', spent: 0, owned: [], spawn: 0, mode: 1, wins: 0, freeAt: 0, chests: [] };
   }
 }
 
@@ -55,4 +56,31 @@ function saveProgress(progress) {
   }
 }
 
-export default { saveRecord, getRecord, getAllRecords, getProgress, saveProgress };
+const PROFILE_KEY = 'rhythmGameProfile';
+
+function getProfile() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') || {};
+  } catch {
+    saved = {};
+  }
+  return {
+    schema: 1,
+    id: typeof saved.id === 'string' ? saved.id : globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
+    name: typeof saved.name === 'string' && saved.name.trim() ? saved.name.trim().slice(0, 20) : 'Jugador',
+    avatar: typeof saved.avatar === 'string' && saved.avatar.startsWith('data:image/') ? saved.avatar : '',
+    updatedAt: typeof saved.updatedAt === 'string' ? saved.updatedAt : '',
+  };
+}
+
+function saveProfile(profile) {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...profile, schema: 1, updatedAt: new Date().toISOString() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export default { saveRecord, getRecord, getAllRecords, getProgress, saveProgress, getProfile, saveProfile };
