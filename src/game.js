@@ -454,7 +454,7 @@ async function chartFor(l, a, options) {
   const authored = l.custom ? null : await authoredChart(l.id);
   if (authored?.notes?.length) return chartFromAuthored(authored.notes, options);
   const sheet = l.tempo ? await fetch(`${l.song}.json`).then((response) => response.json()).catch(() => null) : null;
-  return sheet ? chartFromNotes(sheet.notes, a.tempo, options) : buildChart(a.envelope, a.hopSeconds, a.tempo, options, a.duration);
+  return sheet ? chartFromNotes(sheet.notes, a.tempo, modeIndex ? { ...options, minGap: Math.min(options.minGap, 0.12) } : options) : buildChart(a.envelope, a.hopSeconds, a.tempo, options, a.duration);
 }
 
 function shuffleLevel(genre) {
@@ -798,7 +798,7 @@ function spawnNote(note) {
     spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : FRET_HUES[lane], born: songTime(), heldBy: undefined, progress: 0 });
     return;
   }
-  const singles = spheres.filter((s) => !s.ambient && !s.hold && !s.bomb).length;
+  const singles = spheres.filter((s) => !s.ambient && !s.hold && !s.bomb && Math.abs(s.time - note.time) < 0.05).length;
   if (!note.hold && !note.bomb && singles >= mode.maxSingles) return;
   let nx = note.x;
   let ny = note.y;
@@ -809,7 +809,6 @@ function spawnNote(note) {
     ny = 0.06 + Math.random() * 0.88;
     position = notePosition(nx, ny, r);
   }
-  if (crowded()) return;
   spheres.push({
     ...note,
     nx,
