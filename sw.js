@@ -1,4 +1,4 @@
-const CACHE = 'rhythm-circles-v31';
+const CACHE = 'rhythm-circles-v32';
 const SHELL = [
   './',
   'index.html',
@@ -7,6 +7,8 @@ const SHELL = [
   'src/game.js',
   'src/logic.js',
   'src/localRecords.js',
+  'src/liquidGlass.js',
+  'src/vendor/liquidglass.js',
   'assets/ui/chest-closed.png',
   'assets/ui/chest-open.png',
   'assets/ui/frame-rectangle.png',

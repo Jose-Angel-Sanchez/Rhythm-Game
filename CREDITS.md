@@ -20,6 +20,8 @@ Interface icons from [Lucide](https://lucide.dev), ISC License, Copyright (c) fo
 
 [three.js](https://threejs.org) r160, MIT License, Copyright 2010-2023 three.js authors. Used for the 3D room universe; the license ships in `src/vendor/three.LICENSE`.
 
+[@ybouane/liquidglass](https://github.com/ybouane/liquidglass) 1.0.3, MIT License. The vendored ESM build is from its npm release; the package metadata and README declare MIT. Its license text is included in `src/vendor/liquidglass.LICENSE`.
+
 ## Mascots
 
 Beat and Nota are original characters drawn for this game.

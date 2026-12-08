@@ -30,6 +30,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - The shop sells color themes (Sunset, Ocean, Forest, Gold, Vaporwave). During a level the visual universe shifts every 20 seconds between classic, space, 3D, sketch and minimal styles, with a brief named transition behind the notes; alternate universes pulse and rotate with combos, while the 3D room travels slowly and zooms on perfect hits. Camera motion stays within small zoom and rotation bounds and follows reduced-motion preferences. In the 3D universe the notes become balls bouncing inside a three.js room. Only a miss makes a sound during play: the music muffles and a string snaps.
 - Lucide icons, two mascots (Beat and Nota) that react on the title, results and game over screens, and a Guitar Hero inspired stage: colored fret lanes that light up on touch, beat lines scrolling down the highway and a red to green energy meter.
 - Kenney UI Pack frames and reward stars plus SpriteAttack's OpenGameArt treasure chests, both CC0.
+- Liquid-glass panel effects use the vendored `@ybouane/liquidglass` 1.0.3 ESM build under MIT; the CSS blur remains the fallback.
 - A player profile (name and photo) is stored locally in a versioned format ready to sync with a future online account.
 - Best times, stars, points, volume and theme are saved in the browser.
 - Installable as a PWA on mobile and desktop; the game shell and played songs work offline.
