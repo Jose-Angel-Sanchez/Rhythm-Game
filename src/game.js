@@ -1,6 +1,6 @@
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, FREE_CHEST_MS, streakBonus, customGoal, formatTime } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -69,6 +69,7 @@ let shuffleState = null;
 let universe = 'classic';
 let nextUniverseAt = 20;
 let universeTransition = null;
+let cameraPunch = 0;
 const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
 // Circles show slightly before their note so a tap on sight lands on the sound.
 const CIRCLE_LEAD = 0.12;
@@ -93,6 +94,7 @@ let pendingChest = 0;
 let profile = localRecords.getProfile();
 let dailyAfterHowto = false;
 let pendingCustom = null;
+let openAllGiftChests = false;
 let filter = null;
 let duck = null;
 let elapsed = 0;
@@ -176,6 +178,7 @@ function show(name) {
     applyTheme();
   }
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
+  $('bts-badge').hidden = !level.bts || ['title', 'select'].includes(name);
   $('hud').hidden = !['playing', 'countdown', 'pause', 'ending'].includes(name);
   $('profile').hidden = !['title', 'select'].includes(name);
   document.body.dataset.screen = name;
@@ -274,12 +277,13 @@ function clearMuffle() {
   duck.gain.setValueAtTime(1, t);
 }
 
-function analyzeSong(src) {
+function analyzeSong(src, file = null) {
   if (!analysisCache.has(src)) {
     const job = (async () => {
-      if (!location.protocol.startsWith('http') || !window.OfflineAudioContext) return null;
-      const data = await (await fetch(src)).arrayBuffer();
-      const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data);
+      const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!location.protocol.startsWith('http') || !OfflineContext) return null;
+      const data = file ? await file.arrayBuffer() : await (await fetch(src)).arrayBuffer();
+      const buffer = await new OfflineContext(1, 1, 44100).decodeAudioData(data);
       const hop = 512;
       const hopSeconds = hop / buffer.sampleRate;
       const envelope = onsetEnvelope(buffer.getChannelData(0), buffer.sampleRate, hop);
@@ -292,13 +296,22 @@ function analyzeSong(src) {
   return analysisCache.get(src);
 }
 
-function fallbackAnalysis() {
+function fallbackAnalysis(duration = 180) {
   const hopSeconds = 0.01;
-  return { envelope: new Float32Array(18000).fill(1), hopSeconds, tempo: DEFAULT_TEMPO, duration: 180 };
+  const envelope = new Float32Array(Math.max(1, Math.ceil(duration / hopSeconds)));
+  for (let i = 0; i < envelope.length; i++) {
+    if ((i * hopSeconds) % DEFAULT_TEMPO.period < hopSeconds) envelope[i] = 1;
+  }
+  return { envelope, hopSeconds, tempo: DEFAULT_TEMPO, duration, fallback: true };
 }
 
 let mediaTime = -1;
 let mediaAt = 0;
+function resetMediaClock() {
+  mediaTime = -1;
+  mediaAt = performance.now() / 1000;
+}
+
 const songTime = () => {
   if (audio.paused || audio.readyState <= 1) return elapsed - clockBase;
   const now = performance.now() / 1000;
@@ -318,7 +331,23 @@ const songPath = (l) => `${l.song}.${songFormat}`;
 
 function loadSong(src) {
   currentSong = src;
-  if (audio.src !== new URL(src, location.href).href) audio.src = src;
+  if (audio.src !== new URL(src, location.href).href) {
+    audio.src = src;
+    resetMediaClock();
+  }
+}
+
+function mediaDuration() {
+  if (audio.readyState >= 1 && Number.isFinite(audio.duration)) return Promise.resolve(audio.duration);
+  return new Promise((resolve) => {
+    const finish = () => {
+      audio.removeEventListener('loadedmetadata', finish);
+      audio.removeEventListener('error', finish);
+      resolve(Number.isFinite(audio.duration) ? audio.duration : null);
+    };
+    audio.addEventListener('loadedmetadata', finish, { once: true });
+    audio.addEventListener('error', finish, { once: true });
+  });
 }
 
 function unlockAudio() {
@@ -364,6 +393,8 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   if (!custom) selectedLevel = number;
   playStyle = progress.style === 'lanes' ? 'lanes' : 'circles';
   universe = 'classic';
+  universeTransition = null;
+  cameraPunch = 0;
   nextUniverseAt = 20;
   shuffleState = null;
   modeIndex = clamp(chosenMode, 0, MODES.length - 1);
@@ -398,13 +429,18 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   if (!level.shuffle) loadSong(custom ? custom.src : songPath(level));
   audio.loop = false;
   audio.currentTime = 0;
+  resetMediaClock();
   audio.volume = settings.musicVolume;
   audioUnlocked = true;
   ensureAudioGraph();
   sfx();
   updateHud();
-  const ready = level.shuffle ? startShuffle() : analyzeSong(currentSong).then(async (result) => {
-    analysis = result || fallbackAnalysis();
+  const ready = level.shuffle ? startShuffle() : Promise.all([
+    analyzeSong(currentSong, level.file),
+    level.custom ? mediaDuration() : Promise.resolve(null),
+  ]).then(async ([result, duration]) => {
+    analysis = result || fallbackAnalysis(duration || 180);
+    if (duration && duration > analysis.duration) analysis = { ...analysis, duration };
     if (level.tempo) analysis = { ...analysis, tempo: level.tempo };
     chart = await chartFor(level, analysis, chartOptions(level, mode));
     if (level.custom) level.goal = customGoal(chart, analysis.duration);
@@ -460,6 +496,7 @@ function playSegment(segment) {
   loadSong(segment.src);
   const begin = () => {
     audio.currentTime = segment.start;
+    resetMediaClock();
     playAudio();
   };
   if (audio.readyState >= 1) begin();
@@ -472,10 +509,11 @@ function switchUniverse() {
   const options = UNIVERSES.filter((u) => u.id !== universe);
   const next = options[Math.floor(Math.random() * options.length)];
   universe = next.id;
-  universeTransition = { name: next.name, hue: level.hue, age: 0, duration: 0.65 };
+  universeTransition = { name: next.name, hue: level.hue, age: 0, duration: 0.85 };
   if (universe === 'depth') room3d.load();
   nextUniverseAt = elapsed + 20;
   shake = reducedMotion.matches ? 0 : 0.25;
+  cameraPunch = reducedMotion.matches ? 0 : 1;
 }
 
 function drawUniverseTransition(dt) {
@@ -493,6 +531,12 @@ function drawUniverseTransition(dt) {
     ctx.fillRect(sweep - width * 0.035, 0, width * 0.07, height);
     ctx.globalAlpha = 0.16 * envelope;
     for (let y = 0; y < height; y += 18) ctx.fillRect(0, y, width, 1);
+    ctx.globalAlpha = 0.65 * envelope;
+    ctx.strokeStyle = `hsl(${transition.hue}, 100%, 70%)`;
+    ctx.lineWidth = Math.max(3, width * 0.006);
+    ctx.beginPath();
+    ctx.arc(width / 2, height / 2, Math.max(width, height) * (0.18 + progress * 0.92), 0, TAU);
+    ctx.stroke();
   }
   ctx.globalAlpha = 0.9 * envelope;
   ctx.textAlign = 'center';
@@ -570,17 +614,32 @@ let view = new DOMMatrix();
 
 function updateView() {
   const active = ['countdown', 'playing', 'pause', 'ending', 'failing'].includes(state);
-  const animated = universe !== 'classic' && !use3d() && !reducedMotion.matches && active;
-  const shaking = !use3d() && !reducedMotion.matches && active && shake > 0;
-  if (!animated && !shaking) {
+  const moving = !use3d() && !reducedMotion.matches && active;
+  const animated = universe !== 'classic' && moving;
+  const shaking = moving && shake > 0;
+  const beatKick = moving ? beatPulse : 0;
+  const transitionPunch = moving && universeTransition
+    ? Math.sin(clamp(universeTransition.age / universeTransition.duration, 0, 1) * Math.PI)
+    : 0;
+  const impact = moving ? cameraPunch : 0;
+  if (!animated && !shaking && beatKick <= 0 && impact <= 0 && transitionPunch <= 0) {
     view = new DOMMatrix();
     return;
   }
   const t = elapsed;
-  const offsetX = shaking ? (Math.random() - 0.5) * 28 * shake : 0;
-  const offsetY = shaking ? (Math.random() - 0.5) * 28 * shake : 0;
-  const rotation = animated ? clamp(Math.sin(t * 0.23) * 1.2 + Math.min(combo, 50) * 0.045, -4, 4) : 0;
-  const zoom = animated ? clamp(1.02 + beatPulse * 0.045 + (multiplierFor(combo) > 1 ? 0.015 : 0), 0.95, 1.08) : 1;
+  const offsetX = (shaking ? (Math.random() - 0.5) * 28 * shake : 0)
+    + (moving ? Math.sin(t * 18) * impact * 5 : 0);
+  const offsetY = (shaking ? (Math.random() - 0.5) * 28 * shake : 0)
+    + (moving ? Math.cos(t * 15) * impact * 4 : 0);
+  const rotation = (animated ? Math.sin(t * 0.23) * 1.2 + Math.min(combo, 50) * 0.045 : 0)
+    + impact * 0.45
+    + transitionPunch * 1.2;
+  const zoom = clamp(
+    1 + (animated ? 0.02 + (multiplierFor(combo) > 1 ? 0.015 : 0) : 0)
+      + beatKick * 0.025 + impact * 0.035 + transitionPunch * 0.06,
+    0.95,
+    1.12,
+  );
   view = new DOMMatrix()
     .translate(width / 2 + (animated ? Math.sin(t * 0.4) * 10 : 0) + offsetX, height / 2 + (animated ? Math.sin(t * 0.27) * 8 : 0) + offsetY)
     .rotate(rotation)
@@ -940,7 +999,9 @@ function update(dt) {
       if (state !== 'playing') return;
     }
   }
-  if (!level.shuffle && (noteIndex >= chart.length && spheres.length === 0 && chart.length && now > chart[chart.length - 1].time + 1.5) || audio.ended) {
+  const chartFinished = !level.custom && noteIndex >= chart.length && spheres.length === 0
+    && chart.length && now > chart[chart.length - 1].time + 1.5;
+  if ((!level.shuffle && chartFinished) || audio.ended) {
     if (goalReached) endLevel();
     else failLevel('La canción terminó antes de llegar a la meta.');
     return;
@@ -959,7 +1020,7 @@ function findSphere(x, y) {
     laneFlash[lane] = performance.now();
     const now = songTime();
     return spheres
-      .filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane && now >= s.time - fallTime() && now <= s.time + LANE_WINDOW)
+      .filter((s) => !s.ambient && s.heldBy === undefined && s.lane === lane && isLaneHitWindow(s.time, now))
       .sort((a, b) => b.y - a.y)[0] || null;
   }
   let found = null;
@@ -998,8 +1059,9 @@ function hit(event) {
   const s = findSphere(point.x, point.y);
   if (!s) return;
   const lanes = playStyle === 'lanes';
-  const reaction = songTime() - s.time + (lanes ? 0 : CIRCLE_LEAD);
-  if (lanes && (songTime() < s.time - fallTime() || songTime() > s.time + LANE_WINDOW)) return;
+  const now = songTime();
+  const reaction = now - s.time + (lanes ? 0 : CIRCLE_LEAD);
+  if (lanes && !isLaneHitWindow(s.time, now)) return;
   if (s.bomb) {
     removeSphere(s);
     score = Math.max(0, score - 1);
@@ -1048,6 +1110,7 @@ function award(s, grade, base, label) {
   hits += 1;
   combo += 1;
   maxCombo = Math.max(maxCombo, combo);
+  if (!reducedMotion.matches) cameraPunch = Math.min(1, cameraPunch + (grade === 'perfect' ? 0.5 : 0.25));
   if (grade === 'perfect' && use3d()) perfectPulse = 1;
   const multiplier = multiplierFor(combo);
   const points = base * multiplier;
@@ -1059,6 +1122,7 @@ function award(s, grade, base, label) {
   burst(s, s.hue, strong ? 22 : 12, strong ? 1.25 : 1);
   popup(s.x, s.y - s.r - 6, `${label || GRADE_LABELS[grade]} +${points}`, strong ? 50 : s.hue, strong ? 22 : 18);
   if (combo % 10 === 0) {
+    if (!reducedMotion.matches) cameraPunch = 1;
     banner(`COMBO ${combo}`, level.hue);
     flash = 0.6;
     flashHue = level.hue;
@@ -1091,7 +1155,8 @@ function damage(amount) {
 }
 
 function levelName() {
-  return `${level.custom ? level.difficulty : `Nivel ${level.number}: ${level.difficulty}`}, ${mode.name}`;
+  const name = level.custom ? `${level.bts ? 'BTS · ' : ''}${level.difficulty}` : `Nivel ${level.number}: ${level.difficulty}`;
+  return `${name}, ${mode.name}`;
 }
 
 function failLevel(reason) {
@@ -1237,7 +1302,7 @@ function showLevelUp(before) {
   $('results-levelup').textContent = `¡Nivel ${now}! Tienes un cofre gratis esperando`;
 }
 
-function chestPicker(box, label, near, base, onPicked) {
+function chestPicker(box, label, near, base, onPicked, onResolved) {
   const prizes = [rollChest(), rollChest(), rollChest()];
   if (!prizes.some((p) => p.multiplier >= 3) && Math.random() < 0.25) prizes[Math.floor(Math.random() * 3)] = { multiplier: 3, label: '¡JACKPOT!' };
   delete box.dataset.done;
@@ -1275,10 +1340,12 @@ function chestPicker(box, label, near, base, onPicked) {
           other.querySelector('.prize').textContent = `+${fmt(Math.max(25, Math.round(base * p.multiplier)))}`;
         });
         const missed = prizes.find((p) => p.multiplier > prize.multiplier && p.multiplier >= 1);
-        if (!missed) return;
-        near.hidden = false;
-        near.textContent = missed.multiplier >= 3 ? 'El jackpot estaba en el cofre de al lado. Gana otro nivel y vuelve a intentarlo.' : 'El cofre épico estaba al lado. Gana otro nivel y vuelve a intentarlo.';
-        sample('error', 0.4);
+        if (missed) {
+          near.hidden = false;
+          near.textContent = missed.multiplier >= 3 ? 'El jackpot estaba en el cofre de al lado. Gana otro nivel y vuelve a intentarlo.' : 'El cofre épico estaba al lado. Gana otro nivel y vuelve a intentarlo.';
+          sample('error', 0.4);
+        }
+        onResolved?.();
       }, 1100);
     }, 1200);
   };
@@ -1294,6 +1361,39 @@ function stashChest() {
 
 function rewardCount() {
   return progress.chests.length + ((progress.freeAt || 0) <= Date.now() ? 1 : 0);
+}
+
+function openGiftChest() {
+  const stored = progress.chests.length > 0;
+  const free = !stored && (progress.freeAt || 0) <= Date.now();
+  if (!stored && !free) return;
+  const base = stored ? progress.chests[0] : 150 + 40 * playerLevel(progress.total).level;
+  $('gift-title').textContent = stored
+    ? `Cofre guardado${progress.chests.length > 1 ? ` (${progress.chests.length - 1} más)` : ''}`
+    : 'Cofre gratis';
+  $('gift-actions').hidden = true;
+  chestPicker($('gift-chests'), $('gift-label'), $('gift-near'), base, () => {
+    if (stored) progress.chests.shift();
+    else progress.freeAt = Date.now() + FREE_CHEST_MS;
+    localRecords.saveProgress(progress);
+    updateGift();
+  }, () => {
+    const remaining = rewardCount();
+    if (openAllGiftChests && remaining > 0) {
+      openGiftChest();
+      return;
+    }
+    openAllGiftChests = false;
+    if (remaining > 0) {
+      $('gift-actions').hidden = false;
+      $('gift-next').hidden = false;
+      $('gift-open-all').hidden = false;
+      $('gift-open-all').textContent = `Abrir todos (${remaining})`;
+      return;
+    }
+    $('gift-title').textContent = 'Recompensas abiertas';
+    $('gift-label').textContent = 'Abriste todos los cofres disponibles.';
+  });
 }
 
 function updateGift() {
@@ -1446,6 +1546,7 @@ function openSheet(id) {
 }
 
 function closeSheets() {
+  openAllGiftChests = false;
   for (const id of SHEETS) if (id !== 'daily') $(id).hidden = true;
   $('scrim').hidden = $('daily').hidden;
   if (dailyAfterHowto) {
@@ -1458,7 +1559,9 @@ function openDifficulty(custom = null) {
   pendingCustom = custom;
   const l = custom || LEVELS[selectedLevel - 1];
   $('difficulty-title').textContent = l.difficulty;
-  $('difficulty-meta').textContent = custom ? 'Tu canción. La meta se calcula al analizarla.' : `Nivel ${l.number}. Meta de ${fmt(l.goal)} puntos.`;
+  $('difficulty-meta').textContent = custom
+    ? `${custom.bts ? 'Tema BTS. ' : ''}Tu canción. La meta se calcula al analizarla.`
+    : `Nivel ${l.number}. Meta de ${fmt(l.goal)} puntos.`;
   renderModes();
   openSheet('difficulty');
 }
@@ -1877,6 +1980,7 @@ function frame(timestamp) {
   root.style.setProperty('--pulse', reducedMotion.matches ? '0' : beatPulse.toFixed(3));
   render(dt);
   if (shake > 0) shake = Math.max(0, shake - dt);
+  if (cameraPunch > 0) cameraPunch = Math.max(0, cameraPunch - dt * 2.4);
   requestAnimationFrame(frame);
 }
 
@@ -1974,30 +2078,27 @@ $('own-song').addEventListener('change', () => {
   if (customLevel) URL.revokeObjectURL(customLevel.src);
   const src = URL.createObjectURL(file);
   const bts = /(^|[^a-z])bts([^a-z]|$)/i.test(file.name);
-  customLevel = { number: 0, id: 'custom', custom: true, bts, src, song: src, goal: 400, difficulty: file.name.replace(/\.[^.]+$/, '').slice(0, 40), hue: bts ? 275 : 200, tier: 3, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
+  customLevel = { number: 0, id: 'custom', custom: true, bts, file, src, song: src, goal: 400, difficulty: file.name.replace(/\.[^.]+$/, '').slice(0, 40), hue: bts ? 275 : 200, tier: 3, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
   $('own-song').value = '';
   unlockAudio();
   openDifficulty(customLevel);
+});
+$('gift-next').addEventListener('click', () => {
+  openAllGiftChests = false;
+  openGiftChest();
+});
+$('gift-open-all').addEventListener('click', () => {
+  openAllGiftChests = true;
+  openGiftChest();
 });
 $('gift-btn').addEventListener('click', () => {
   if (!rewardCount()) {
     sample('error', 0.35);
     return;
   }
+  openAllGiftChests = false;
   openSheet('gift');
-  if (progress.chests.length) {
-    const base = progress.chests.shift();
-    localRecords.saveProgress(progress);
-    $('gift-title').textContent = `Cofre guardado (${progress.chests.length} más)`;
-    chestPicker($('gift-chests'), $('gift-label'), $('gift-near'), base, updateGift);
-    return;
-  }
-  $('gift-title').textContent = 'Cofre gratis';
-  chestPicker($('gift-chests'), $('gift-label'), $('gift-near'), 150 + 40 * playerLevel(progress.total).level, () => {
-    progress.freeAt = Date.now() + FREE_CHEST_MS;
-    localRecords.saveProgress(progress);
-    updateGift();
-  });
+  openGiftChest();
 });
 $('profile-open').addEventListener('click', () => {
   $('name-input').value = profile.name;

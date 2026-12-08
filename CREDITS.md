@@ -9,6 +9,7 @@
 - From NES Shooter Music by SketchyLogic on OpenGameArt (https://opengameart.org/content/nes-shooter-music-5-tracks-3-jingles), CC0: "Boss", "Map", "Mars", "Mercury" and "Venus".
 - From 4 Music Box Tracks by Aureolus_Omicron on OpenGameArt (https://opengameart.org/content/4-music-box-tracks), CC0: "Spooky Waltz", "Cute Tune", "Sad Tune" and "Happy Polka".
 - From Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt (https://opengameart.org/content/dark-sci-fi-audio-pack), CC0: "Sector", "Pulse" and "Urgent".
+- From Another Bag of Chips by Zane Little Music on OpenGameArt (https://opengameart.org/content/10-more-chiptune-tracks-another-bag-of-chips), CC0: "Starlight City", "Hush Hamlet", "The Cool Factor" and "Sideways City".
 - `piano-*` tracks: original synthesized arrangements of public domain works.
 - `music1` to `music8`: generated with Suno under its free plan, for demonstration only.
 

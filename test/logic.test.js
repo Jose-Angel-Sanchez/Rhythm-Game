@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
+import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
-  assert.equal(LEVELS.length, 55);
+  assert.equal(LEVELS.length, 59);
   assert.ok(LEVELS.slice(0, 8).every((l) => l.song.startsWith('assets/music/piano-') && l.tempo));
   assert.equal(LEVELS[8].song, 'assets/music/music1');
   assert.ok(LEVELS.every((l) => l.goal >= 100));
@@ -22,10 +22,19 @@ test('twelve additional OpenGameArt CC0 levels have both audio formats', () => {
 });
 
 test('twelve more CC0 levels have both audio formats', () => {
-  const addedLevels = LEVELS.slice(43);
+  const addedLevels = LEVELS.slice(43, 55);
   assert.equal(addedLevels.length, 12);
   assert.ok(addedLevels.every((level) =>
     level.id.includes('cc0-')
+    && existsSync(`${level.song}.mp3`)
+    && existsSync(`${level.song}.ogg`)));
+});
+
+test('four CC0 chiptune levels have both audio formats', () => {
+  const addedLevels = LEVELS.slice(55);
+  assert.equal(addedLevels.length, 4);
+  assert.ok(addedLevels.every((level) =>
+    level.id.includes('arcade-cc0-')
     && existsSync(`${level.song}.mp3`)
     && existsSync(`${level.song}.ogg`)));
 });
@@ -40,6 +49,10 @@ test('spawn upgrade adds notes without changing the song tempo', () => {
 });
 
 test('falling notes forgive small timing offsets', () => {
+  assert.equal(isLaneHitWindow(10, 9.75), true);
+  assert.equal(isLaneHitWindow(10, 10.25), true);
+  assert.equal(isLaneHitWindow(10, 9.74), false);
+  assert.equal(isLaneHitWindow(10, 10.26), false);
   assert.equal(laneGrade(0.05), 'perfect');
   assert.equal(laneGrade(-0.12), 'great');
   assert.equal(laneGrade(0.22), 'good');
@@ -94,6 +107,7 @@ test('authored charts keep timing and respect difficulty rules', () => {
 test('shop themes start free and grow in price', () => {
   assert.equal(SKINS[0].price, 0);
   assert.ok(SKINS.slice(1).every((skin, i) => skin.price > SKINS[i].price && skin.minPlayer >= SKINS[i].minPlayer));
+  assert.deepEqual(SKINS.slice(-4).map((skin) => skin.id), ['aurora', 'ember', 'mint', 'monochrome']);
   assert.equal(new Set(UNIVERSES.map((u) => u.id)).size, UNIVERSES.length);
 });
 

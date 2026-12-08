@@ -2,7 +2,7 @@
 
 ![Rhythm Circles](assets/banner.png)
 
-Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 55 levels, each with its own song.
+Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing spheres on the beat, chain combos, avoid the red ones and beat your best time across 59 levels, each with its own song.
 
 **Play:** https://rhythm-game-joseangelsanchezs-projects.vercel.app/
 
@@ -19,7 +19,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Music volume and sound-effect volume have independent controls, and the light/dark theme can be changed in Settings.
 - Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
 - Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
-- The first 8 levels are public-domain piano pieces with score-based charts; levels 9 to 16 use the demo soundtrack, levels 17 to 31 use OpenGameArt tracks, and levels 32 to 55 add 24 more CC0 tracks across varied styles.
+- The first 8 levels are public-domain piano pieces with score-based charts; levels 9 to 16 use the demo soundtrack, levels 17 to 31 use OpenGameArt tracks, levels 32 to 55 add 24 CC0 tracks across varied styles, and levels 56 to 59 add four CC0 chiptune tracks.
 - Before each level you pick a difficulty: Easy (sparse single notes), Normal (adds holds, up to 2 notes at once), Hard (holds and bombs with at least 300 ms between generated notes) or Expert (faster notes and bombs, no holds). Falling notes stay on screen for a longer reaction window, and Hard and Expert multiply points.
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
 - All in-game sound effects are CC0 samples from Juhani Junkala's OpenGameArt collection.
@@ -29,7 +29,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Charts authored in the admin editor replace the generated chart: `assets/charts/<level>.json` applies to every difficulty following its rules, and `assets/charts/<level>.<facil|normal|dificil|experto>.json` applies to one difficulty exactly as authored.
 - You can play any song stored on your device: it is analyzed in the browser to generate its chart.
 - After each win you pick one of three chests and see what the others held. Win streaks multiply points and a free chest unlocks every 10 minutes and on every level up. Unopened chests are saved under Rewards on the title screen.
-- The shop sells color themes (Sunset, Ocean, Forest, Gold, Vaporwave). During a level the visual universe shifts every 20 seconds between classic, space, 3D, sketch and minimal styles, with a brief named transition behind the notes; alternate universes pulse and rotate with combos, while the 3D room travels slowly and zooms on perfect hits. Camera motion stays within small zoom and rotation bounds and follows reduced-motion preferences. In the 3D universe the notes become balls bouncing inside a three.js room. Only a miss makes a sound during play: the music muffles and a string snaps.
+- The shop sells unlockable color themes, including four late-game palettes: Aurora, Ember, Mint and Monochrome. During a level the visual universe shifts every 20 seconds between classic, space, 3D, sketch and minimal styles, with a brief named transition behind the notes; alternate universes pulse and rotate with combos, while the 3D room travels slowly and zooms on perfect hits. Camera motion stays within small zoom and rotation bounds and follows reduced-motion preferences. In the 3D universe the notes become balls bouncing inside a three.js room. Only a miss makes a sound during play: the music muffles and a string snaps.
 - Lucide icons, two mascots (Beat and Nota) that react on the title, results and game over screens, and a Guitar Hero inspired stage: colored fret lanes that light up on touch, beat lines scrolling down the highway and a red to green energy meter.
 - Kenney UI Pack reward stars and SpriteAttack's OpenGameArt treasure chests, both CC0.
 - A player profile (name and photo) is stored locally in a versioned format ready to sync with a future online account.

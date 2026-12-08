@@ -54,6 +54,10 @@ const TRACKS = [
   ['piano-cc0-cute-tune', 'Cute Tune', 3, 340, 900],
   ['piano-cc0-sad-tune', 'Sad Tune', 4, 200, 1000],
   ['piano-cc0-happy-polka', 'Happy Polka', 5, 100, 1100],
+  ['arcade-cc0-starlight-city', 'Starlight City', 4, 190, 950],
+  ['arcade-cc0-hush-hamlet', 'Hush Hamlet', 3, 275, 850],
+  ['arcade-cc0-the-cool-factor', 'The Cool Factor', 5, 45, 1050],
+  ['arcade-cc0-sideways-city', 'Sideways City', 4, 145, 900],
 ];
 
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({
@@ -103,6 +107,11 @@ export function laneGrade(offset) {
   return distance <= 0.16 ? 'great' : 'good';
 }
 
+export function isLaneHitWindow(noteTime, currentTime) {
+  const offset = currentTime - noteTime;
+  return offset >= -LANE_WINDOW && offset <= LANE_WINDOW;
+}
+
 export function lanePoints(offset, fallDuration = LANE_WINDOW) {
   const duration = Math.max(LANE_WINDOW, fallDuration);
   return Math.max(1, Math.round(10 * (1 - Math.min(1, Math.abs(offset) / duration))));
@@ -143,6 +152,10 @@ export const SKINS = [
   { id: 'arcade', name: 'Arcade', description: 'Cian y magenta con energía retro.', price: 68000, minPlayer: 11 },
   { id: 'pulse', name: 'Pulso', description: 'Rojos intensos para cada partida.', price: 86000, minPlayer: 13 },
   { id: 'cosmos', name: 'Cosmos', description: 'Violeta y turquesa para un ambiente espacial.', price: 110000, minPlayer: 15 },
+  { id: 'aurora', name: 'Aurora', description: 'Destellos verdes y violetas.', price: 130000, minPlayer: 17 },
+  { id: 'ember', name: 'Brasa', description: 'Naranja cálido con reflejos dorados.', price: 155000, minPlayer: 19 },
+  { id: 'mint', name: 'Menta', description: 'Verde fresco con acentos luminosos.', price: 185000, minPlayer: 22 },
+  { id: 'monochrome', name: 'Monocromo', description: 'Contraste plateado y blanco.', price: 225000, minPlayer: 25 },
 ];
 
 export const UNIVERSES = [
