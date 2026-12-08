@@ -2103,57 +2103,27 @@ body.theme-bts {
 }
 
 body[data-skin="sunset"] {
-  --bg: #1a0a12;
-  --glass: rgba(120, 50, 60, 0.35);
-  --glass-strong: rgba(60, 20, 30, 0.8);
-  --glass-edge: rgba(255, 170, 140, 0.3);
-  --text: #fff4ee;
-  --muted: #d9a99a;
   --accent: #ff9f6e;
   --on-accent: #1a0a12;
   --gold: #ffcf5c;
 }
 
 body[data-skin="ocean"] {
-  --bg: #02121c;
-  --glass: rgba(20, 90, 120, 0.35);
-  --glass-strong: rgba(5, 40, 60, 0.8);
-  --glass-edge: rgba(120, 220, 255, 0.3);
-  --text: #eafaff;
-  --muted: #8fbfd0;
   --accent: #5ee0ff;
   --on-accent: #02121c;
 }
 
 body[data-skin="forest"] {
-  --bg: #07140b;
-  --glass: rgba(40, 100, 60, 0.35);
-  --glass-strong: rgba(15, 45, 25, 0.82);
-  --glass-edge: rgba(150, 230, 170, 0.3);
-  --text: #effff2;
-  --muted: #9cc4a5;
   --accent: #7ee29a;
   --on-accent: #07140b;
 }
 
 body[data-skin="gold"] {
-  --bg: #0e0b02;
-  --glass: rgba(120, 95, 20, 0.35);
-  --glass-strong: rgba(45, 35, 5, 0.82);
-  --glass-edge: rgba(255, 220, 120, 0.4);
-  --text: #fffaf0;
-  --muted: #d4c08a;
   --accent: #ffd60a;
   --on-accent: #0e0b02;
 }
 
 body[data-skin="vapor"] {
-  --bg: #12052a;
-  --glass: rgba(160, 60, 200, 0.3);
-  --glass-strong: rgba(50, 15, 80, 0.8);
-  --glass-edge: rgba(120, 240, 255, 0.4);
-  --text: #fdf0ff;
-  --muted: #c3a2e0;
   --accent: #ff71ce;
   --on-accent: #12052a;
   --gold: #01cdfe;

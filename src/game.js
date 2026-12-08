@@ -1794,7 +1794,7 @@ function render(dt) {
   const cy = height * 0.55;
   const reach = Math.max(width, height) * 0.75;
   const backdrop = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
-  backdrop.addColorStop(0, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, ${0.2 + beatPulse * (fever ? 0.3 : 0.16)})`);
+  backdrop.addColorStop(0, `hsla(${hue}, 90%, ${palette.light ? 75 : 30}%, ${palette.light ? 0.2 + beatPulse * (fever ? 0.3 : 0.16) : 0.06 + beatPulse * (fever ? 0.14 : 0.07)})`);
   backdrop.addColorStop(1, `hsla(${hue}, 90%, ${palette.light ? 75 : 35}%, 0)`);
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
