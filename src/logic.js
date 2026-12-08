@@ -172,10 +172,9 @@ export function streakBonus(wins) {
   return 1 + Math.min(wins, 10) * 0.1;
 }
 
-export function customGoal(chart, duration) {
-  const window = Math.min(45, duration * 0.6);
-  const notes = chart.filter((note) => note.time < window).length;
-  return Math.max(200, Math.round((notes * 6) / 50) * 50);
+export function customGoal(chart) {
+  const notes = chart.filter((note) => !note.bomb).length;
+  return Math.max(1, notes * 5);
 }
 
 export function chartOptions(level, mode = MODES[1]) {
@@ -195,8 +194,8 @@ export function chartOptions(level, mode = MODES[1]) {
 }
 
 export function starsFor(accuracy) {
-  if (accuracy >= 0.95) return 3;
-  if (accuracy >= 0.8) return 2;
+  if (accuracy >= 0.9) return 3;
+  if (accuracy >= 0.75) return 2;
   return 1;
 }
 

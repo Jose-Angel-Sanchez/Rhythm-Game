@@ -443,7 +443,7 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
     if (duration && duration > analysis.duration) analysis = { ...analysis, duration };
     if (level.tempo) analysis = { ...analysis, tempo: level.tempo };
     chart = await chartFor(level, analysis, chartOptions(level, mode));
-    if (level.custom) level.goal = customGoal(chart, analysis.duration);
+    if (level.custom) level.goal = customGoal(chart);
     updateHud();
   });
   runCountdown(ready);
@@ -1001,8 +1001,11 @@ function update(dt) {
   }
   const chartFinished = !level.custom && noteIndex >= chart.length && spheres.length === 0
     && chart.length && now > chart[chart.length - 1].time + 1.5;
-  if ((!level.shuffle && chartFinished) || audio.ended) {
-    if (goalReached) endLevel();
+  const customChartFinished = level.custom && noteIndex >= chart.length && spheres.length === 0
+    && (!chart.length || now > chart[chart.length - 1].time + 1.5);
+  if ((!level.shuffle && chartFinished) || (audio.ended && (!level.custom || customChartFinished))) {
+    const cleanCustomRun = level.custom && customChartFinished && hits > 0 && misses === 0;
+    if (goalReached || cleanCustomRun) endLevel();
     else failLevel('La canción terminó antes de llegar a la meta.');
     return;
   }
@@ -1989,6 +1992,14 @@ function toggleFullscreen() {
   request?.catch(() => {});
 }
 
+function updateFullscreenButtons() {
+  const label = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+  document.querySelectorAll('[data-fullscreen-toggle]').forEach((button) => button.setAttribute('aria-label', label));
+  document.querySelectorAll('[data-fullscreen-label]').forEach((element) => {
+    element.textContent = label;
+  });
+}
+
 function toggleHowto(open) {
   if (open) openSheet('howto');
   else closeSheets();
@@ -2021,10 +2032,27 @@ $('play-btn').addEventListener('click', () => {
   unlockAudio();
   openSelect();
 });
-$('howto-btn').addEventListener('click', () => toggleHowto($('howto').hidden));
+document.querySelectorAll('[data-open-howto]').forEach((button) => {
+  button.addEventListener('click', () => {
+    button.closest('.menu-tools').open = false;
+    toggleHowto(true);
+  });
+});
 $('howto-close').addEventListener('click', () => toggleHowto(false));
 document.querySelectorAll('[data-open-settings]').forEach((button) => {
-  button.addEventListener('click', () => openSheet('settings-sheet'));
+  button.addEventListener('click', () => {
+    const menu = button.closest('.menu-tools');
+    if (menu) menu.open = false;
+    openSheet('settings-sheet');
+  });
+});
+document.querySelectorAll('[data-fullscreen-toggle]').forEach((button) => {
+  button.hidden = !document.fullscreenEnabled;
+  button.addEventListener('click', () => {
+    const menu = button.closest('.menu-tools');
+    if (menu) menu.open = false;
+    toggleFullscreen();
+  });
 });
 $('back-btn').addEventListener('click', openTitle);
 $('prev-btn').addEventListener('click', () => selectLevel(selectedLevel - 1));
@@ -2123,8 +2151,6 @@ $('profile-save').addEventListener('click', () => {
   closeSheets();
 });
 setInterval(updateGift, 1000);
-$('fullscreen-btn').addEventListener('click', toggleFullscreen);
-$('fullscreen-btn').hidden = !document.fullscreenEnabled;
 document.querySelectorAll('[data-go-menu]').forEach((button) => button.addEventListener('click', () => {
   if (state === 'pause' && score > 0) bank(Math.round(score / 2));
   openSelect();
@@ -2155,9 +2181,8 @@ document.querySelectorAll('[data-theme-option]').forEach((input) => input.addEve
   saveSettings();
   applyTheme();
 }));
-document.addEventListener('fullscreenchange', () => {
-  $('fullscreen-btn').setAttribute('aria-label', document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa');
-});
+document.addEventListener('fullscreenchange', updateFullscreenButtons);
+updateFullscreenButtons();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     pause();

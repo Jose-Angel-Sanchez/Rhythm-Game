@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { LEVELS, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
+import { LEVELS, customGoal, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
   assert.equal(LEVELS.length, 59);
@@ -124,9 +124,15 @@ test('difficulties follow their note rules', () => {
 });
 
 test('stars follow accuracy', () => {
-  assert.equal(starsFor(0.97), 3);
-  assert.equal(starsFor(0.85), 2);
-  assert.equal(starsFor(0.5), 1);
+  assert.equal(starsFor(0.9), 3);
+  assert.equal(starsFor(0.899), 2);
+  assert.equal(starsFor(0.75), 2);
+  assert.equal(starsFor(0.749), 1);
+});
+
+test('custom song goal scales to playable notes and excludes bombs', () => {
+  assert.equal(customGoal([{ bomb: false }, { bomb: true }, { bomb: false }]), 10);
+  assert.equal(customGoal([]), 1);
 });
 
 test('player level grows without a cap', () => {

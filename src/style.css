@@ -235,17 +235,6 @@ h2 {
   transform: scale(0.96);
 }
 
-.dock {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border-radius: var(--r-pill);
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--panel-line);
-  backdrop-filter: blur(10px);
-}
-
 .howto {
   position: fixed;
   top: 50%;
@@ -301,6 +290,91 @@ kbd {
   font-size: clamp(1.4rem, 4vw, 2.1rem);
   font-style: italic;
   text-transform: uppercase;
+}
+
+.menu-tools {
+  position: relative;
+  z-index: 31;
+}
+
+.title-menu-tools {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+}
+
+.menu-tools-toggle {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--panel-line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu-tools-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.menu-tools-toggle::marker {
+  content: "";
+}
+
+.menu-tools-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.menu-tools-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: none;
+  width: min(220px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.menu-tools[open] .menu-tools-panel {
+  display: grid;
+  gap: 6px;
+}
+
+.menu-tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-tool:hover {
+  border-color: var(--accent);
+}
+
+.menu-tool svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.menu-tools-toggle:focus-visible,
+.menu-tool:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .select-progress {
@@ -539,6 +613,20 @@ input:focus-visible {
   margin-top: 22px;
 }
 
+.screen[data-screen="pause"] .column .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.screen[data-screen="pause"] .column .btn svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
 .settings-sheet {
   width: min(100%, 440px);
 }
@@ -652,10 +740,6 @@ input[type="range"] {
   fill: currentColor;
 }
 
-.dock .icon-btn {
-  border-radius: 50%;
-}
-
 .icon-moon,
 body.theme-light .icon-sun {
   display: none;
@@ -663,15 +747,6 @@ body.theme-light .icon-sun {
 
 body.theme-light .icon-moon {
   display: block;
-}
-
-.icon-btn.floating {
-  position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
-  z-index: 30;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--panel-line);
 }
 
 .hud {
@@ -1376,7 +1451,6 @@ body.theme-light .icon-moon {
 }
 
 .panel,
-.dock,
 .profile,
 .hud,
 .icon-btn,
@@ -1829,11 +1903,6 @@ body.theme-light .icon-moon {
     display: none;
   }
 
-  .dock {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
   .select-screen {
     gap: 6px;
     padding-top: max(8px, env(safe-area-inset-top));
@@ -2073,7 +2142,6 @@ body.theme-light .icon-moon {
 }
 
 .panel,
-.dock,
 .profile,
 .icon-btn,
 .btn:not(.primary),
@@ -2092,7 +2160,6 @@ body.theme-light .icon-moon {
 }
 
 .panel::before,
-.dock::before,
 .profile::before {
   content: "";
   position: absolute;
@@ -2102,7 +2169,6 @@ body.theme-light .icon-moon {
   pointer-events: none;
 }
 
-.dock,
 .profile {
   position: relative;
 }
@@ -2472,11 +2538,6 @@ h2 {
   margin-bottom: calc(clamp(44px, 9dvh, 90px) * -0.3);
 }
 
-.title-screen .dock {
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
 .select-screen .select-top {
   width: min(100%, 980px);
   padding-top: 0;
@@ -2499,15 +2560,6 @@ h2 {
 
 .profile {
   max-width: calc(100% - 76px);
-}
-
-.icon-btn.floating {
-  top: max(12px, env(safe-area-inset-top));
-  bottom: auto;
-}
-
-body:not([data-screen="title"]):not([data-screen="select"]) .icon-btn.floating {
-  display: none;
 }
 
 .panel .mascot {
@@ -3242,11 +3294,6 @@ body.theme-light .level-card.locked .lock {
     min-height: clamp(24px, 7dvh, 30px);
     padding: 3px 4px;
     font-size: clamp(0.65rem, 2dvh, 0.78rem);
-  }
-
-  .title-screen .dock {
-    grid-column: 1 / -1;
-    grid-row: 3;
   }
 
   .hud {
