@@ -10,7 +10,7 @@
 - From 4 Music Box Tracks by Aureolus_Omicron on OpenGameArt (https://opengameart.org/content/4-music-box-tracks), CC0: "Spooky Waltz", "Cute Tune", "Sad Tune" and "Happy Polka".
 - From Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt (https://opengameart.org/content/dark-sci-fi-audio-pack), CC0: "Sector", "Pulse" and "Urgent".
 - From Another Bag of Chips by Zane Little Music on OpenGameArt (https://opengameart.org/content/10-more-chiptune-tracks-another-bag-of-chips), CC0: "Starlight City", "Hush Hamlet", "The Cool Factor" and "Sideways City".
-- `piano-*` tracks: original arrangements of public domain works, rendered with the Salamander Grand Piano samples by Alexander Holm (CC BY 3.0).
+- `piano-*` tracks: original arrangements of public domain works (Twinkle Twinkle Little Star, Ode to Joy, Minuet in G, Greensleeves, Für Elise, Canon in D, In the Hall of the Mountain King, Rondo alla Turca, Happy Birthday to You, Brahms' Lullaby, Satie's Gymnopédie No. 1, Jingle Bells, Beethoven's Symphony No. 5, the Habanera from Bizet's Carmen, Mozart's Eine kleine Nachtmusik, Beethoven's Moonlight Sonata, Joplin's The Entertainer and Bach's Prelude in C major BWV 846), rendered with the Salamander Grand Piano samples by Alexander Holm (CC BY 3.0).
 - `music1` to `music8`: generated with Suno under its free plan, for demonstration only.
 
 ## Icons

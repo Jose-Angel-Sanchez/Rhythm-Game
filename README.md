@@ -19,7 +19,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - Music volume and sound-effect volume have independent controls, and the light/dark theme can be changed in Settings.
 - Points accumulate in `localStorage` across runs and raise an uncapped player level shown on the menu.
 - Every result offers a reward chest (common, rare, epic or jackpot bonus) and a daily reward grows with the login streak.
-- The first 8 levels are public-domain piano pieces with score-based charts; levels 9 to 16 use the demo soundtrack, levels 17 to 31 use OpenGameArt tracks, levels 32 to 55 add 24 CC0 tracks across varied styles, and levels 56 to 59 add four CC0 chiptune tracks.
+- The first 8 levels are public-domain piano pieces with score-based charts; levels 9 to 16 use the demo soundtrack, levels 17 to 31 use OpenGameArt tracks, levels 32 to 55 add 24 CC0 tracks across varied styles, levels 56 to 59 add four CC0 chiptune tracks, and levels 60 to 69 add ten famous public domain piano pieces.
 - Before each level you pick a difficulty: Easy (sparse single notes), Normal (adds holds, up to 2 notes at once), Hard (holds and bombs with at least 300 ms between generated notes) or Expert (faster notes and bombs, no holds). Falling notes stay on screen for a longer reaction window, and Hard and Expert multiply points.
 - Like Guitar Hero, every miss muffles the music and drains your energy. Songs play to the end; you pass if you reached the goal and still have energy.
 - All in-game sound effects are CC0 samples from Juhani Junkala's OpenGameArt collection.
@@ -80,7 +80,7 @@ See [CREDITS.md](CREDITS.md) for every song and sound effect with its license.
 
 Files `music1` to `music8` in `assets/music/` were generated with [Suno](https://suno.com/) under its free plan. They are provided for demonstration and personal use only. Do not redistribute them or use them in commercial projects.
 
-The `piano-*` files are piano arrangements of public domain works, rendered with the Salamander Grand Piano samples by Alexander Holm (CC BY 3.0): Twinkle Twinkle Little Star (traditional), Ode to Joy and Für Elise (Beethoven), Minuet in G (Petzold), Greensleeves (traditional), Canon in D (Pachelbel), In the Hall of the Mountain King (Grieg) and Rondo alla Turca (Mozart).
+The `piano-*` files are piano arrangements of public domain works, rendered with the Salamander Grand Piano samples by Alexander Holm (CC BY 3.0): Twinkle Twinkle Little Star (traditional), Ode to Joy and Für Elise (Beethoven), Minuet in G (Petzold), Greensleeves (traditional), Canon in D (Pachelbel), In the Hall of the Mountain King (Grieg) and Rondo alla Turca (Mozart). Levels 60 to 69 add Happy Birthday to You (Hill sisters, public domain), Brahms' Lullaby, Gymnopédie No. 1 (Satie), Jingle Bells (Pierpont), the first movement motif of Beethoven's Symphony No. 5, the Habanera from Carmen (Bizet), Eine kleine Nachtmusik (Mozart), the Moonlight Sonata (Beethoven), The Entertainer (Joplin) and the Prelude in C major BWV 846 (Bach).
 
 ## License
 

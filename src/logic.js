@@ -58,6 +58,16 @@ const TRACKS = [
   ['arcade-cc0-hush-hamlet', 'Hush Hamlet', 3, 275, 850],
   ['arcade-cc0-the-cool-factor', 'The Cool Factor', 5, 45, 1050],
   ['arcade-cc0-sideways-city', 'Sideways City', 4, 145, 900],
+  ['piano-birthday', 'Cumpleaños feliz', 0, 330, 450, 0.42],
+  ['piano-lullaby', 'Canción de cuna de Brahms', 0, 230, 350, 0.5],
+  ['piano-gymnopedie', 'Gymnopédie n.º 1', 1, 200, 200, 0.62],
+  ['piano-jingle', 'Jingle Bells', 1, 0, 600, 0.32],
+  ['piano-fifth', 'Quinta sinfonía', 2, 350, 250, 0.36],
+  ['piano-habanera', 'Habanera de Carmen', 2, 15, 350, 0.42],
+  ['piano-nachtmusik', 'Pequeña serenata nocturna', 2, 160, 400, 0.36],
+  ['piano-moonlight', 'Sonata Claro de luna', 3, 240, 500, 0.62],
+  ['piano-entertainer', 'The Entertainer', 3, 45, 550, 0.6],
+  ['piano-prelude', 'Preludio en Do de Bach', 3, 190, 800, 0.5],
 ];
 
 export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], index) => ({

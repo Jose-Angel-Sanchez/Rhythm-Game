@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { LEVELS, customGoal, starsFor, judge, pointsFor, analyzeTempo, onsetEnvelope, distanceToBeat, buildChart, chartFromNotes, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, isUnlocked, formatTime, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, chartFromAuthored, SKINS, UNIVERSES, PETS, UPGRADES, rewardMultiplier, drainFactor, bonusItem } from '../src/logic.js';
 
 test('piano songs come first and every level has a goal and price', () => {
-  assert.equal(LEVELS.length, 59);
+  assert.equal(LEVELS.length, 69);
   assert.ok(LEVELS.slice(0, 8).every((l) => l.song.startsWith('assets/music/piano-') && l.tempo));
   assert.equal(LEVELS[8].song, 'assets/music/music1');
   assert.ok(LEVELS.every((l) => l.goal >= 100));
@@ -31,7 +31,7 @@ test('twelve more CC0 levels have both audio formats', () => {
 });
 
 test('four CC0 chiptune levels have both audio formats', () => {
-  const addedLevels = LEVELS.slice(55);
+  const addedLevels = LEVELS.slice(55, 59);
   assert.equal(addedLevels.length, 4);
   assert.ok(addedLevels.every((level) =>
     level.id.includes('arcade-cc0-')
@@ -224,4 +224,10 @@ test('pets and upgrades scale rewards and protect the player', () => {
   assert.equal(bonusItem(() => 0.5), null);
   assert.equal(rollChest(() => 0.045, 0).multiplier, 1);
   assert.equal(rollChest(() => 0.045, 3).multiplier, 3);
+});
+
+test("ten public domain piano levels ship audio and score charts", () => {
+  const added = LEVELS.slice(59);
+  assert.equal(added.length, 10);
+  assert.ok(added.every((level) => level.genre === "piano" && level.tempo?.period > 0 && ["mp3", "ogg", "json"].every((ext) => existsSync(`${level.song}.${ext}`))));
 });
