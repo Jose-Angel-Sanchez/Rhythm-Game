@@ -159,6 +159,7 @@ function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   $('hud').hidden = !['playing', 'countdown', 'pause', 'ending'].includes(name);
   $('profile').hidden = !['title', 'select'].includes(name);
+  document.body.dataset.screen = name;
   state = name;
   screens[name]?.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
 }

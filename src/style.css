@@ -2331,3 +2331,111 @@ h2 {
   fill: var(--accent);
   stroke: var(--accent);
 }
+
+.title-screen,
+.select-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: clamp(6px, 1.6dvh, 16px);
+  min-height: 100dvh;
+  padding: calc(max(10px, env(safe-area-inset-top)) + 60px) 14px max(12px, env(safe-area-inset-bottom));
+}
+
+.title-screen > *,
+.select-screen > * {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.title-screen .brand h1 {
+  font-size: clamp(2rem, min(11vw, 8dvh), 5.6rem);
+}
+
+.title-screen .play-orb {
+  width: clamp(110px, min(34vw, 24dvh), 230px);
+}
+
+.title-screen > .mascot {
+  position: relative;
+  z-index: 1;
+  width: clamp(44px, 9dvh, 90px);
+  margin-bottom: calc(clamp(44px, 9dvh, 90px) * -0.3);
+}
+
+.title-screen .dock {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.select-screen .select-top {
+  width: min(100%, 980px);
+  padding-top: 0;
+}
+
+.select-screen .carousel {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: min(300px, 38dvh);
+}
+
+.select-screen .level-card {
+  width: clamp(130px, min(17vw, 26dvh), 210px);
+}
+
+.shuffle-row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.profile {
+  max-width: calc(100% - 76px);
+}
+
+.icon-btn.floating {
+  top: max(12px, env(safe-area-inset-top));
+  bottom: auto;
+}
+
+body:not([data-screen="title"]):not([data-screen="select"]) .icon-btn.floating {
+  display: none;
+}
+
+.panel .mascot {
+  flex: 0 0 auto;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .title-screen {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr auto auto;
+    padding-top: max(56px, env(safe-area-inset-top));
+  }
+
+  .title-screen > .mascot {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    justify-self: center;
+    margin: 0;
+    width: clamp(36px, 12dvh, 64px);
+  }
+
+  .title-screen .play-orb {
+    width: min(42dvh, 190px);
+  }
+
+  .select-screen {
+    padding-top: max(52px, env(safe-area-inset-top));
+  }
+
+  .select-screen .carousel {
+    min-height: 0;
+  }
+
+  .select-screen .level-card {
+    width: min(20vw, 130px, 40dvh);
+  }
+}
