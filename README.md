@@ -25,6 +25,7 @@ Web rhythm game built with HTML, CSS and vanilla JavaScript. Tap the glowing sph
 - All in-game sound effects are CC0 samples from Juhani Junkala's OpenGameArt collection.
 - Two play styles: tap circles as they appear, or tap falling notes in four lanes anywhere on screen before they pass the hit line. Falling notes follow Piano Tiles style rules: three lives, the song loops faster on each lap, and the score grows with the time survived.
 - In landscape play, the score and energy gauges move to a vertical HUD at the left, leaving the falling-note lanes clear.
+- Tapping the profile avatar opens profile and settings: music and effects volume, theme, falling-note speed, audio sync offset, vibration on misses and a reduced effects mode. Songs in the shop can be previewed before buying.
 - Shuffle piano, rock and arcade jump to a new song every 30 seconds, cutting on a bar of the song tempo.
 - Charts authored in the admin editor replace the generated chart: `assets/charts/<level>.json` applies to every difficulty following its rules, and `assets/charts/<level>.<facil|normal|dificil|experto>.json` applies to one difficulty exactly as authored.
 - You can play any song stored on your device: it is analyzed in the browser to generate its chart.

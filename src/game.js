@@ -8,7 +8,8 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const $ = (id) => document.getElementById(id);
 const screens = Object.fromEntries([...document.querySelectorAll('[data-screen]')].map((el) => [el.dataset.screen, el]));
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion = { get matches() { return motionQuery.matches || settings.lowFx; } };
 const root = document.documentElement;
 const TAU = Math.PI * 2;
 let HUD_SPACE = 56;
@@ -99,7 +100,7 @@ const laneLeft = () => isHudLandscape()
 const laneWidth = () => laneArea() / LANES;
 const laneX = (lane) => laneLeft() + laneWidth() * (lane + 0.5);
 const hitY = () => height - 36;
-const fallTime = () => laneFallTime(hitY() - HUD_SPACE, height, mode.life);
+const fallTime = () => laneFallTime(hitY() - HUD_SPACE, height, mode.life) / settings.fallSpeed;
 const laneY = (time, now) => hitY() - ((time - now) / fallTime()) * (hitY() - HUD_SPACE);
 let pendingChest = 0;
 let profile = localRecords.getProfile();
@@ -121,10 +122,17 @@ let previewTimer = null;
 let genreFilter = 'all';
 let challengeRun = false;
 let laps = 0;
+let shopListening = null;
+const PLAY_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9z"/></svg>';
+const STOP_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>';
 let looping = false;
 let scoreCarry = 0;
 const endless = () => playStyle === 'lanes' && !level.shuffle;
 let lastFrame = performance.now();
+
+function inRange(value, min, max) {
+  return typeof value === 'number' && value >= min && value <= max ? value : null;
+}
 
 function loadSettings() {
   try {
@@ -135,9 +143,13 @@ function loadSettings() {
       musicVolume: normalizeVolume(saved.musicVolume) ?? legacyVolume,
       sfxVolume: normalizeVolume(saved.sfxVolume) ?? legacyVolume,
       theme: saved.theme === 'light' ? 'light' : 'dark',
+      fallSpeed: inRange(saved.fallSpeed, 0.8, 1.4) ?? 1,
+      offset: inRange(saved.offset, -200, 200) ?? 0,
+      vibrate: saved.vibrate !== false,
+      lowFx: saved.lowFx === true,
     };
   } catch {
-    return { musicVolume: 0.8, sfxVolume: 0.8, theme: 'dark' };
+    return { musicVolume: 0.8, sfxVolume: 0.8, theme: 'dark', fallSpeed: 1, offset: 0, vibrate: true, lowFx: false };
   }
 }
 
@@ -154,6 +166,7 @@ function applyTheme() {
   document.body.classList.toggle('theme-light', light);
   document.body.dataset.skin = progress.skin || 'default';
   document.body.classList.toggle('theme-dark', !light);
+  document.body.classList.toggle('low-fx', settings.lowFx);
   document.querySelector('meta[name="theme-color"]').content = light ? '#f2f2f7' : '#000000';
   document.querySelectorAll('[data-theme-option]').forEach((button) => {
     button.checked = button.value === settings.theme;
@@ -368,7 +381,7 @@ const songTime = () => {
     mediaAt = now;
   }
   const latency = audioContext ? audioContext.outputLatency || audioContext.baseLatency || 0 : 0;
-  return mediaTime + Math.min(0.3, now - mediaAt) * audio.playbackRate - Math.min(0.3, latency);
+  return mediaTime + Math.min(0.3, now - mediaAt) * audio.playbackRate - Math.min(0.3, latency) - settings.offset / 1000;
 };
 
 function playAudio() {
@@ -403,7 +416,6 @@ function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
   ensureAudioGraph();
-  $('title-hint').textContent = 'Pulsa Jugar para elegir tu nivel';
   if (inMenu()) previewSong();
 }
 
@@ -412,7 +424,6 @@ function previewSong() {
   if (!audioUnlocked) return;
   previewTimer = setTimeout(() => {
     loadSong(songPath(state === 'title' ? LEVELS.find((l) => l.id === 'music8') : LEVELS[selectedLevel - 1]));
-    analyzeSong(currentSong);
     audio.loop = true;
     audio.volume = settings.musicVolume;
     playAudio();
@@ -1414,6 +1425,7 @@ function miss(s, label) {
   combo = 0;
   popup(s.x, s.y - s.r, label, 0, 16);
   sample('error', 0.55);
+  if (settings.vibrate) navigator.vibrate?.(40);
   updateHud();
   damage(mode.drain);
 }
@@ -1950,11 +1962,28 @@ function renderShop() {
   const records = localRecords.getAllRecords();
   const locked = LEVELS.filter((l) => !isUnlocked(l.number, records, progress.owned));
   $('shop-songs').innerHTML = locked.length
-    ? locked.map((l) => `<div class="shop-item" style="--hue: ${l.hue}">
+    ? locked.map((l) => `<div class="shop-item song-item" style="--hue: ${l.hue}">
+      <button class="listen-btn" type="button" data-listen="${l.number}" aria-pressed="${shopListening === l.number}" aria-label="Escuchar ${l.difficulty}">${shopListening === l.number ? STOP_ICON : PLAY_ICON}</button>
       <div><strong>${l.number}. ${l.difficulty}</strong><small>${playerLvl() < l.minPlayer ? `Sube a nivel ${l.minPlayer} para comprarla` : 'Juégala sin superar el nivel anterior'}</small></div>
       <button class="btn primary" type="button" data-buy-level="${l.number}" ${canBuy(l) ? '' : 'disabled'}>${priceText(l)}</button>
     </div>`).join('')
     : '<p class="hint">Ya tienes todas las canciones.</p>';
+}
+
+function listenInShop(number) {
+  unlockAudio();
+  clearTimeout(previewTimer);
+  if (shopListening === number) {
+    shopListening = null;
+    previewSong();
+  } else {
+    shopListening = number;
+    loadSong(songPath(LEVELS[number - 1]));
+    audio.loop = true;
+    audio.volume = settings.musicVolume;
+    playAudio();
+  }
+  renderShop();
 }
 
 function toggleShop(open) {
@@ -1975,6 +2004,10 @@ function openSheet(id) {
 
 function closeSheets() {
   openAllGiftChests = false;
+  if (shopListening) {
+    shopListening = null;
+    previewSong();
+  }
   for (const id of SHEETS) if (id !== 'daily') conceal($(id));
   if ($('daily').hidden) conceal($('scrim'));
   if (dailyAfterHowto) {
@@ -1991,6 +2024,7 @@ function openDifficulty(custom = null) {
   $('difficulty-meta').textContent = custom
     ? `${custom.bts ? 'Tema BTS. ' : ''}Tu canción. La meta se calcula al analizarla.`
     : `Nivel ${l.number}. Meta de ${fmt(l.goal)} puntos.`;
+  if (!custom) analyzeSong(songPath(l));
   renderModes();
   openSheet('difficulty');
 }
@@ -2413,8 +2447,9 @@ function frame(timestamp) {
   else if (state === 'failing') updateFailing(dt);
   else if (inMenu()) ambient(dt);
   if (state === 'playing' || state === 'ending' || inMenu()) beatPulse = Math.max(0, beatPulse - dt * 4);
-  root.style.setProperty('--pulse', reducedMotion.matches ? '0' : beatPulse.toFixed(3));
-  render(dt);
+  const covered = inMenu() && SHEETS.some((id) => !$(id).hidden && $(id).classList.contains('page'));
+  if (state === 'title' && !covered) screens.title.style.setProperty('--pulse', reducedMotion.matches ? '0' : beatPulse.toFixed(2));
+  if (!covered) render(dt);
   if (shake > 0) shake = Math.max(0, shake - dt);
   if (cameraPunch > 0) cameraPunch = Math.max(0, cameraPunch - dt * 2.4);
   requestAnimationFrame(frame);
@@ -2490,6 +2525,10 @@ $('start-btn').addEventListener('click', () => {
 });
 $('shop-btn').addEventListener('click', () => toggleShop($('shop').hidden));
 $('shop-close').addEventListener('click', () => toggleShop(false));
+$('shop-songs').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-listen]');
+  if (button) listenInShop(Number(button.dataset.listen));
+});
 $('shop').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -2602,13 +2641,29 @@ musicVolumeInput.addEventListener('input', () => {
   settings.musicVolume = Number(musicVolumeInput.value);
   audio.volume = settings.musicVolume;
   updateVolumeLabels();
-  saveSettings();
+});
+musicVolumeInput.addEventListener('change', saveSettings);
+sfxVolumeInput.addEventListener('change', saveSettings);
+document.querySelectorAll('[data-setting]').forEach((input) => {
+  const key = input.dataset.setting;
+  const output = input.closest('label').querySelector('output');
+  const label = () => {
+    if (output) output.textContent = input.dataset.format === 'x' ? `×${settings[key].toFixed(1)}` : `${settings[key] > 0 ? '+' : ''}${settings[key]} ms`;
+  };
+  if (input.type === 'checkbox') input.checked = settings[key];
+  else input.value = String(settings[key]);
+  label();
+  input.addEventListener('input', () => {
+    settings[key] = input.type === 'checkbox' ? input.checked : Number(input.value);
+    label();
+    if (key === 'lowFx') applyTheme();
+  });
+  input.addEventListener('change', saveSettings);
 });
 sfxVolumeInput.addEventListener('input', () => {
   settings.sfxVolume = Number(sfxVolumeInput.value);
   if (sfxMasterGain && sfxContext) sfxMasterGain.gain.setTargetAtTime(settings.sfxVolume, sfxContext.currentTime, 0.015);
   updateVolumeLabels();
-  saveSettings();
 });
 document.querySelectorAll('[data-theme-option]').forEach((input) => input.addEventListener('change', () => {
   settings.theme = input.value;

@@ -149,6 +149,19 @@
         <label class="theme-option"><input type="radio" name="theme" value="dark" data-theme-option>Oscuro</label>
         <label class="theme-option"><input type="radio" name="theme" value="light" data-theme-option>Claro</label>
       </div>
+      <h3 class="section-head magenta">Juego</h3>
+      <label class="setting-control">
+        <span>Velocidad de notas que caen <output>×1.0</output></span>
+        <input type="range" min="0.8" max="1.4" step="0.1" data-setting="fallSpeed" data-format="x" aria-label="Velocidad de las notas que caen">
+      </label>
+      <label class="setting-control magenta">
+        <span>Sincronía del audio <output>0 ms</output></span>
+        <input type="range" min="-200" max="200" step="10" data-setting="offset" data-format="ms" aria-label="Ajuste de sincronía del audio en milisegundos">
+      </label>
+      <p class="sheet-meta">Si tus toques llegan tarde respecto a la música, sube la sincronía; si llegan antes, bájala.</p>
+      <h3 class="section-head cyan">Accesibilidad</h3>
+      <label class="toggle-row"><span>Vibrar al fallar</span><input type="checkbox" role="switch" data-setting="vibrate"></label>
+      <label class="toggle-row"><span>Reducir animaciones y destellos</span><input type="checkbox" role="switch" data-setting="lowFx"></label>
     </div>
   </div>
 
@@ -236,7 +249,6 @@
         <button class="chip magenta" type="button" data-shuffle="rock">Rock</button>
         <button class="chip gold" type="button" data-shuffle="arcade">Arcade</button>
       </div>
-      <p class="hint" id="title-hint">Toca la pantalla para activar la música</p>
     </div>
   </section>
 
