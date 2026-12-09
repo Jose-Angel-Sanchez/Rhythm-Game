@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, chartFromNotes, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress } from '../src/logic.js';
+import { LEVELS, chartFromNotes, chartOptions, MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, hueFor, BOMB_HUE } from '../src/logic.js';
 
 test('falling notes forgive small timing offsets', () => {
   assert.equal(isLaneHitWindow(10, 9.75), true);
@@ -48,4 +48,19 @@ test('hard falling notes keep a human reaction window and spacing', () => {
   assert.ok(hard.minGap >= 0.3);
   assert.ok(laneFallTime(600, 800, MODES[2].life) >= 1.8);
   assert.ok(hardChart.every((note, index) => index === 0 || note.time - hardChart[index - 1].time >= hard.minGap));
+});
+
+test('harder modes make falling notes faster', () => {
+  const falls = MODES.map((m) => laneFallTime(600, 800, m.life) / m.fall);
+  for (let i = 1; i < falls.length; i++) assert.ok(falls[i] < falls[i - 1]);
+});
+
+test('note colors never look like bombs', () => {
+  for (let h = 0; h < 720; h += 7) {
+    const tone = hueFor(h);
+    if (h % 360 !== 0 && h !== BOMB_HUE) assert.ok(tone >= 50 && tone <= 330, `${h} -> ${tone}`);
+    const bts = hueFor(h, true);
+    if (h % 360 !== 0 && h !== BOMB_HUE) assert.ok(bts >= 262 && bts <= 308, `bts ${h} -> ${bts}`);
+  }
+  assert.equal(hueFor(BOMB_HUE), BOMB_HUE);
 });

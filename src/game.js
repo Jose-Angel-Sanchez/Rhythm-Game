@@ -2,7 +2,7 @@ import { petSvg, petImageUrl } from './pets.js';
 import { nextState } from './states.js';
 import localRecords from './localRecords.js';
 import * as room3d from './room3d.js';
-import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, PETS, UPGRADES, REVIVE_PRICE, rewardMultiplier, drainFactor, bonusItem, FREE_CHEST_MS, streakBonus, customGoal, formatTime, gradeFor, betterGrade, achievementList, challengeLevel, CHALLENGE_BONUS } from './logic.js';
+import { LEVELS, starsFor, judge, pointsFor, multiplierFor, playerLevel, rollChest, dailyReward, nextStreak, analyzeTempo, onsetEnvelope, beatIndex, buildChart, chartFromNotes, chartFromAuthored, CHART_MODES, laneFallTime, laneNoteY, laneHoldTailY, laneGrade, isLaneHitWindow, lanePoints, holdEndFromPress, LANE_WINDOW, DEFAULT_TEMPO, isUnlocked, chartOptions, MODES, SKINS, UNIVERSES, PETS, UPGRADES, REVIVE_PRICE, rewardMultiplier, drainFactor, bonusItem, FREE_CHEST_MS, streakBonus, customGoal, formatTime, gradeFor, betterGrade, achievementList, challengeLevel, CHALLENGE_BONUS, hueFor, BOMB_HUE } from './logic.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -86,7 +86,9 @@ const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: 
 // Circles show slightly before their note so a tap on sight lands on the sound.
 const CIRCLE_LEAD = 0.12;
 const LANES = 4;
-const FRET_HUES = [188, 262, 318, 40];
+const FRET_HUES = [188, 262, 318, 140];
+
+const safeHue = (h) => hueFor(h, document.body.classList.contains('theme-bts'));
 const laneFlash = new Array(LANES).fill(0);
 const SEGMENT = 30;
 const SHUFFLE_SEGMENTS = 6;
@@ -100,7 +102,7 @@ const laneLeft = () => isHudLandscape()
 const laneWidth = () => laneArea() / LANES;
 const laneX = (lane) => laneLeft() + laneWidth() * (lane + 0.5);
 const hitY = () => height - 36;
-const fallTime = () => laneFallTime(hitY() - HUD_SPACE, height, mode.life) / settings.fallSpeed;
+const fallTime = () => laneFallTime(hitY() - HUD_SPACE, height, mode.life) / (settings.fallSpeed * mode.fall);
 const laneY = (time, now) => hitY() - ((time - now) / fallTime()) * (hitY() - HUD_SPACE);
 let pendingChest = 0;
 let profile = localRecords.getProfile();
@@ -125,7 +127,6 @@ let laps = 0;
 let shopListening = null;
 const PLAY_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9z"/></svg>';
 const STOP_ICON = '<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>';
-let looping = false;
 let scoreCarry = 0;
 const endless = () => playStyle === 'lanes' && !level.shuffle;
 let lastFrame = performance.now();
@@ -207,6 +208,7 @@ function show(name) {
     applyTheme();
   }
   state = nextState(state, name);
+  if (name !== 'playing' && name !== 'pause') clearPets();
   for (const [key, el] of Object.entries(screens)) {
     if (key === name) reveal(el);
     else conceal(el);
@@ -473,7 +475,6 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   clearMuffle();
   audio.playbackRate = 1;
   laps = 0;
-  looping = false;
   scoreCarry = 0;
   spheres = [];
   particles = [];
@@ -578,7 +579,7 @@ function switchUniverse() {
   const options = UNIVERSES.filter((u) => u.id !== universe);
   const next = options[Math.floor(Math.random() * options.length)];
   universe = next.id;
-  universeTransition = { name: next.name, hue: level.hue, age: 0, duration: 0.85 };
+  universeTransition = { name: next.name, hue: safeHue(level.hue), age: 0, duration: 0.85 };
   if (universe === 'depth') room3d.load();
   nextUniverseAt = elapsed + 20;
   shake = reducedMotion.matches ? 0 : 0.25;
@@ -634,7 +635,7 @@ function drawUniverse(dt) {
     }
   } else if (universe === 'depth' && !use3d()) {
     ctx.globalAlpha = 0.25;
-    ctx.strokeStyle = `hsl(${level.hue}, 80%, ${palette.lum}%)`;
+    ctx.strokeStyle = `hsl(${safeHue(level.hue)}, 80%, ${palette.lum}%)`;
     const horizon = height * 0.35;
     for (let i = -8; i <= 8; i++) {
       ctx.beginPath();
@@ -1041,7 +1042,7 @@ function spawnNote(note) {
     }
     if (!note.hold && !note.bomb && spheres.filter((o) => !o.ambient && !o.hold && !o.bomb && Math.abs(o.time - note.time) < 0.05).length >= Math.min(2, mode.maxSingles)) return;
     lastLane = lane;
-    spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : FRET_HUES[lane], born: songTime(), heldBy: undefined, progress: 0 });
+    spheres.push({ ...note, lane, x: laneX(lane), y: HUD_SPACE, r: Math.min(30, laneWidth() * 0.32), hue: note.bomb ? BOMB_HUE : safeHue(FRET_HUES[lane]), born: songTime(), heldBy: undefined, progress: 0 });
     return;
   }
   const singles = spheres.filter((s) => !s.ambient && !s.hold && !s.bomb && Math.abs(s.time - note.time) < 0.05).length;
@@ -1061,7 +1062,7 @@ function spawnNote(note) {
     ny,
     ...position,
     r,
-    hue: note.bomb ? 350 : level.bts ? 262 + Math.random() * 46 : level.hue + (Math.random() - 0.5) * 70,
+    hue: note.bomb ? BOMB_HUE : safeHue(level.hue + (Math.random() - 0.5) * 70),
     born: songTime(),
     heldBy: undefined,
     progress: 0,
@@ -1211,10 +1212,6 @@ function update(dt) {
       return;
     }
   }
-  if (looping) {
-    if (audio.paused) return;
-    looping = false;
-  }
   if (endless() && !audio.paused && now >= 0) {
     scoreCarry += dt * 10 * audio.playbackRate;
     const whole = Math.floor(scoreCarry);
@@ -1274,11 +1271,12 @@ function loopSong() {
   laps += 1;
   noteIndex = 0;
   spheres = [];
-  looping = true;
+  audio.pause();
   audio.playbackRate = Math.min(1.6, 1 + laps * 0.1);
   audio.currentTime = 0;
   resetMediaClock();
-  playAudio();
+  // Same lead-in as the level start, so the first notes fall from the top instead of appearing at the hit line.
+  clockBase = elapsed + Math.max(0, fallTime() + 0.4 - (chart[0]?.time ?? 0));
   banner(`VUELTA ${laps + 1} · ×${audio.playbackRate.toFixed(1)}`, 190, 1.4);
 }
 
@@ -1307,7 +1305,8 @@ function findSphere(x, y) {
   return found;
 }
 
-function burst(s, hue, count = 14, speedScale = 1) {
+function burst(s, rawHue, count = 14, speedScale = 1) {
+  const hue = safeHue(rawHue);
   const total = reducedMotion.matches ? Math.ceil(count / 3) : count;
   for (let i = 0; i < total; i++) {
     const angle = (i / total) * TAU + Math.random() * 0.4;
@@ -1318,11 +1317,11 @@ function burst(s, hue, count = 14, speedScale = 1) {
 }
 
 function popup(x, y, text, hue, size = 18) {
-  popups.push({ x, y, text, hue, size: size * 0.85, life: 0.5, max: 0.5 });
+  popups.push({ x, y, text, hue: safeHue(hue), size: size * 0.85, life: 0.5, max: 0.5 });
 }
 
 function banner(text, hue, duration = 1.1) {
-  banners.push({ text, hue, life: duration * 0.55, max: duration * 0.55 });
+  banners.push({ text, hue: safeHue(hue), life: duration * 0.55, max: duration * 0.55 });
 }
 
 function hit(event) {
@@ -1466,6 +1465,7 @@ function levelName() {
 
 function failLevel(reason) {
   if (state !== 'playing') return;
+  clearPets();
   state = nextState(state, 'failing');
   failReason = reason;
   endTime = 0;
@@ -1512,7 +1512,14 @@ function restartLevel() {
   startLevel(level.number, modeIndex, level.custom ? level : null);
 }
 
+function clearPets() {
+  petBonus = null;
+  petRescue = null;
+}
+
 function endLevel() {
+  if (state !== 'playing') return;
+  clearPets();
   state = nextState(state, 'ending');
   endTime = 0;
   activePointers.clear();
@@ -2392,7 +2399,7 @@ function render(dt) {
   });
   perfectPulse = Math.max(0, perfectPulse - dt * 3);
   const fever = (state === 'playing' || state === 'ending') && multiplierFor(combo) > 1;
-  const hue = state === 'select' || !inMenu() ? (fever ? (elapsed * 60) % 360 : (inMenu() ? LEVELS[selectedLevel - 1].hue : level.hue)) : 262;
+  const hue = safeHue(state === 'select' || !inMenu() ? (fever ? (elapsed * 60) % 360 : (inMenu() ? LEVELS[selectedLevel - 1].hue : level.hue)) : 262);
   const cx = width / 2;
   const cy = height * 0.55;
   const reach = Math.max(width, height) * 0.75;
@@ -2428,7 +2435,7 @@ function render(dt) {
   ctx.restore();
   if (flash > 0) {
     flash = Math.max(0, flash - dt * 4);
-    ctx.fillStyle = `hsla(${flashHue}, 100%, 55%, ${flash * 0.16})`;
+    ctx.fillStyle = `hsla(${safeHue(flashHue)}, 100%, 55%, ${flash * 0.16})`;
     ctx.fillRect(-30, -30, width + 60, height + 60);
   }
   const darkness = state === 'ending' ? clamp((endTime - 1) / (END_DURATION - 1), 0, 1) : state === 'results' || state === 'failed' ? 1 : state === 'failing' ? clamp(endTime / 1.6, 0, 1) : 0;

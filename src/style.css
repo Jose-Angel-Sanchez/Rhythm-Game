@@ -2100,7 +2100,7 @@ body.low-fx *::after {
 /* Shop color themes */
 
 body[data-skin="sunset"] {
-  --accent: #ff9f6e;
+  --accent: #ff8ad8;
   --on-accent: #1a0a12;
   --gold: #ffcf5c;
 }
@@ -2141,8 +2141,8 @@ body[data-skin="arcade"] {
 }
 
 body[data-skin="pulse"] {
-  --accent: #ff536d;
-  --accent-2: #ff9366;
+  --accent: #ff4fd8;
+  --accent-2: #b44dff;
   --on-accent: #23040b;
   --gold: #ffd166;
 }
@@ -2162,8 +2162,8 @@ body[data-skin="aurora"] {
 }
 
 body[data-skin="ember"] {
-  --accent: #ff805e;
-  --accent-2: #ffc46b;
+  --accent: #ffd23f;
+  --accent-2: #ff6bd6;
   --on-accent: #2b0d05;
   --gold: #ffe3a3;
 }
@@ -2188,7 +2188,7 @@ body.theme-bts {
   --glass-strong: rgba(34, 7, 62, 0.94);
   --glass-edge: rgba(218, 164, 255, 0.62);
   --accent: #d7aaff;
-  --accent-2: #ff63d5;
+  --accent-2: #9d5cff;
   --on-accent: #170021;
-  --gold: #f0bcff;
+  --gold: #ffffff;
 }
