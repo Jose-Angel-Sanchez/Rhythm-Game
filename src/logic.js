@@ -88,10 +88,10 @@ export const LEVELS = TRACKS.map(([id, difficulty, tier, hue, goal, period], ind
 }));
 
 export const MODES = [
-  { name: 'Fácil', fall: 0.85, boost: 0, gap: 1.8, life: 1.6, reward: 1, drain: 0.035, holds: false, bombs: false, maxSingles: 1, price: 0, minPlayer: 1 },
-  { name: 'Normal', fall: 1, boost: 1, gap: 1.35, life: 1.45, reward: 1.5, drain: 0.045, holds: true, bombs: false, maxSingles: 2, price: 0, minPlayer: 1 },
-  { name: 'Difícil', fall: 1.2, boost: 2, gap: 1.05, life: 1.25, reward: 2, drain: 0.055, holds: true, bombs: true, maxSingles: 2, price: 15000, minPlayer: 5 },
-  { name: 'Experto', fall: 1.45, boost: 3, gap: 0.9, life: 1.1, reward: 3, drain: 0.065, holds: false, bombs: true, maxSingles: 3, price: 45000, minPlayer: 10 },
+  { name: 'Fácil', fall: 1, boost: 0, gap: 1.8, life: 1.6, reward: 1, drain: 0.035, holds: false, bombs: false, maxSingles: 1, price: 0, minPlayer: 1 },
+  { name: 'Normal', fall: 1.25, boost: 1, gap: 1.35, life: 1.45, reward: 1.5, drain: 0.045, holds: true, bombs: false, maxSingles: 2, price: 0, minPlayer: 1 },
+  { name: 'Difícil', fall: 1.55, boost: 2, gap: 1.05, life: 1.25, reward: 2, drain: 0.055, holds: true, bombs: true, maxSingles: 2, price: 15000, minPlayer: 5 },
+  { name: 'Experto', fall: 1.9, boost: 3, gap: 0.9, life: 1.1, reward: 3, drain: 0.065, holds: false, bombs: true, maxSingles: 3, price: 45000, minPlayer: 10 },
 ];
 
 export const LANE_WINDOW = 0.25;

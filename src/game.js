@@ -46,6 +46,7 @@ let analysis = null;
 let chart = [];
 let noteIndex = 0;
 let clockBase = 0;
+let songStart = 0;
 let introPending = false;
 let lastLane = -1;
 let spheres = [];
@@ -352,11 +353,18 @@ function analyzeSong(src, file = null) {
       const envelope = onsetEnvelope(buffer.getChannelData(0), buffer.sampleRate, hop);
       const tempo = analyzeTempo(envelope, hopSeconds);
       tempoBySong.set(src, tempo);
-      return { envelope, hopSeconds, tempo, duration: buffer.duration };
+      return { envelope, hopSeconds, tempo, duration: buffer.duration, start: leadingSilence(buffer.getChannelData(0), buffer.sampleRate) };
     })().catch(() => null);
     analysisCache.set(src, job);
   }
   return analysisCache.get(src);
+}
+
+// MP3 files carry encoder padding and often some silence before the music starts.
+function leadingSilence(samples, sampleRate) {
+  const limit = Math.min(samples.length, sampleRate * 5);
+  for (let i = 0; i < limit; i++) if (Math.abs(samples[i]) > 0.01) return Math.max(0, i / sampleRate - 0.03);
+  return 0;
 }
 
 function fallbackAnalysis(duration = 180) {
@@ -376,7 +384,7 @@ function resetMediaClock() {
 }
 
 const songTime = () => {
-  if (audio.paused || audio.readyState <= 1) return elapsed - clockBase;
+  if (audio.paused || audio.readyState <= 1) return songStart + elapsed - clockBase;
   const now = performance.now() / 1000;
   if (audio.currentTime !== mediaTime) {
     mediaTime = audio.currentTime;
@@ -489,6 +497,7 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
   misses = 0;
   elapsed = 0;
   clockBase = 0;
+  songStart = 0;
   introPending = true;
   noteIndex = 0;
   chart = [];
@@ -513,6 +522,8 @@ function startLevel(number, chosenMode = progress.mode, custom = null) {
     if (duration && duration > analysis.duration) analysis = { ...analysis, duration };
     if (level.tempo) analysis = { ...analysis, tempo: level.tempo };
     chart = await chartFor(level, analysis, chartOptions(level, mode));
+    songStart = Math.min(analysis.start || 0, chart[0]?.time ?? 0);
+    audio.currentTime = songStart;
     if (level.custom) level.goal = customGoal(chart);
     updateHud();
   });
@@ -975,7 +986,7 @@ function runCountdown(ready = Promise.resolve()) {
           if (level.shuffle) playSegment(shuffleState.first);
           else if (introPending) {
             introPending = false;
-            clockBase = Math.max(0, (playStyle === 'lanes' ? fallTime() + 0.4 : CIRCLE_LEAD + 0.5) - (chart[0]?.time ?? 0));
+            clockBase = Math.max(0, (playStyle === 'lanes' ? fallTime() + 0.4 : CIRCLE_LEAD + 0.5) - ((chart[0]?.time ?? 0) - songStart));
             if (!clockBase) playAudio();
           } else if (elapsed >= clockBase) playAudio();
         }, 350);
@@ -1195,7 +1206,7 @@ function drawPets() {
 function update(dt) {
   elapsed += dt;
   updatePet(dt);
-  if (clockBase > 0 && !level.shuffle && audio.paused && audio.currentTime === 0 && elapsed >= clockBase) playAudio();
+  if (clockBase > 0 && !level.shuffle && audio.paused && Math.abs(audio.currentTime - songStart) < 0.05 && elapsed >= clockBase) playAudio();
   const now = songTime();
   if (level.shuffle) {
     if (shuffleState.switching || audio.paused || audio.readyState < 2) return;
@@ -1273,10 +1284,10 @@ function loopSong() {
   spheres = [];
   audio.pause();
   audio.playbackRate = Math.min(1.6, 1 + laps * 0.1);
-  audio.currentTime = 0;
+  audio.currentTime = songStart;
   resetMediaClock();
   // Same lead-in as the level start, so the first notes fall from the top instead of appearing at the hit line.
-  clockBase = elapsed + Math.max(0, fallTime() + 0.4 - (chart[0]?.time ?? 0));
+  clockBase = elapsed + Math.max(0, fallTime() + 0.4 - ((chart[0]?.time ?? 0) - songStart));
   banner(`VUELTA ${laps + 1} · ×${audio.playbackRate.toFixed(1)}`, 190, 1.4);
 }
 
@@ -2586,7 +2597,7 @@ $('own-song').addEventListener('change', () => {
   if (customLevel) URL.revokeObjectURL(customLevel.src);
   const src = URL.createObjectURL(file);
   const bts = /(^|[^a-z])bts([^a-z]|$)/i.test(file.name);
-  customLevel = { number: 0, id: 'custom', custom: true, bts, file, src, song: src, goal: 400, difficulty: file.name.replace(/\.[^.]+$/, '').slice(0, 40), hue: bts ? 275 : 200, tier: 3, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
+  customLevel = { number: 0, id: 'custom', custom: true, bts, file, src, song: src, goal: 400, difficulty: file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').slice(0, 40), hue: bts ? 275 : 200, tier: 3, price: 0, tempo: null, life: 1.33, holdEvery: 7, bombEvery: 12 };
   $('own-song').value = '';
   unlockAudio();
   openDifficulty(customLevel);

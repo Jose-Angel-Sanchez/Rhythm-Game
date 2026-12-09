@@ -1340,6 +1340,7 @@ input[type="range"] {
 
 .panel.bottom-sheet {
   --cut: 0px;
+  grid-template-columns: minmax(0, 1fr);
   position: fixed;
   text-align: left;
   left: 50%;
@@ -2191,4 +2192,16 @@ body.theme-bts {
   --accent-2: #9d5cff;
   --on-accent: #170021;
   --gold: #ffffff;
+}
+
+#difficulty-title,
+#difficulty-meta {
+  overflow-wrap: anywhere;
+}
+
+#difficulty-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
